@@ -16,11 +16,11 @@
 
   <!-- CSS Stylesheets (with cache-busting) -->
   <link rel="stylesheet" href="./vendor/pdfjs/pdf_viewer.css">
-  <link rel="stylesheet" href="./css/styles.css?v=5.4">
-  <link rel="stylesheet" href="./css/editor.css?v=5.4">
-  <link rel="stylesheet" href="./css/portal.css?v=5.4">
-  <link rel="stylesheet" href="./css/responsive.css?v=5.4">
-  <link rel="stylesheet" href="./css/mobile-liquid-nav.css?v=5.4">
+  <link rel="stylesheet" href="./css/styles.css?v=5.5">
+  <link rel="stylesheet" href="./css/editor.css?v=5.5">
+  <link rel="stylesheet" href="./css/portal.css?v=5.5">
+  <link rel="stylesheet" href="./css/responsive.css?v=5.5">
+  <link rel="stylesheet" href="./css/mobile-liquid-nav.css?v=5.5">
 
   <!-- PDF.js & PDF-Lib Vendor Scripts -->
   <script src="./vendor/pdfjs/pdf.js"></script>
@@ -45,31 +45,12 @@
     html.direct-editor-mode #editor-view {
       display: flex !important;
     }
-    /* Lift and enlarge bottom toolbar in Android app; remove floating zoom/page pill */
-    #editor-view .main-toolbar {
-      bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
-      min-height: 68px !important;
-      padding: 6px 10px !important;
-    }
-    #editor-view .main-toolbar .tool-btn {
-      min-width: 56px !important;
-      height: 54px !important;
-      padding: 5px 8px !important;
-      gap: 4px !important;
-    }
-    #editor-view .main-toolbar .tool-btn svg {
-      width: 21px !important;
-      height: 21px !important;
-    }
-    #editor-view .main-toolbar .tool-btn span {
-      font-size: 11px !important;
-      font-weight: 600 !important;
-    }
+    /* Hide floating zoom/page pill in Android app; keep bottom toolbar in dedicated flex region */
     #page-controls,
     .floating-bottom-pill {
       display: none !important;
     }
-    /* Hide bottom toolbar when keyboard / inline text input is active so only keyboard shows */
+    /* Hide bottom toolbar when keyboard / inline text input is active so only keyboard + contextual controls show */
     body.app-keyboard-open #editor-view .main-toolbar,
     body.app-keyboard-open .mobile-liquid-dock {
       display: none !important;
@@ -81,6 +62,9 @@
       var syncKeyboardState = function () {
         var active = document.activeElement;
         var isEditable = active && (active.isContentEditable || active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+        if (!isEditable && window.innerHeight > initialH) {
+          initialH = window.innerHeight;
+        }
         var shrunk = window.visualViewport ? (window.visualViewport.height < initialH * 0.78) : (window.innerHeight < initialH * 0.78);
         document.body.classList.toggle("app-keyboard-open", !!(isEditable || shrunk));
       };
@@ -1838,6 +1822,9 @@
         <div class="pages-viewport" id="pages-viewport"></div>
       </main>
     </section>
+
+    <!-- Dedicated Mobile Bottom Dock (Contextual Bar + Settings/Font Panel) -->
+    <div id="mobile-bottom-dock" class="mobile-bottom-dock"></div>
 
     <!-- Floating Find & Search Bar (Positioned outside app-body for unobstructed rendering) -->
     <div class="find-replace-floating" id="find-replace-drawer" style="display: none;">

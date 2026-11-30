@@ -517,9 +517,14 @@ export class InlineTextEditor {
 
     this.moreMenuEl.addEventListener("click", (e) => e.stopPropagation());
     this.moreMenuEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.miniToolbarEl.addEventListener("mousedown", (e) => {
+      if (e.target && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") {
+        e.preventDefault();
+      }
+    });
 
-    document.body.appendChild(this.miniToolbarEl);
-    document.body.appendChild(this.moreMenuEl);
+    this._syncToolbarMount();
+    window.addEventListener("resize", () => this._syncToolbarMount());
 
     // 3. Unified Searchable A-Z Font Picker Popover (No Categories)
     this.fontDropdownEl = document.createElement("div");
@@ -590,6 +595,16 @@ export class InlineTextEditor {
         }
         const isShown = stylePopover.style.display === "flex";
         stylePopover.style.display = isShown ? "none" : "flex";
+        if (!isShown && this._isMobileLayout()) {
+          const btnRect = styleBtn.getBoundingClientRect();
+          stylePopover.style.position = "fixed";
+          stylePopover.style.top = `${Math.max(58, Math.round(btnRect.top - 42))}px`;
+          stylePopover.style.left = `${Math.max(8, Math.min(Math.round(btnRect.left), window.innerWidth - 110))}px`;
+          stylePopover.style.bottom = "auto";
+        } else if (!isShown) {
+          stylePopover.style.position = "absolute";
+          stylePopover.style.left = "0";
+        }
         if (this.moreMenuEl) this.moreMenuEl.style.display = "none";
       };
 
@@ -763,10 +778,18 @@ export class InlineTextEditor {
 
     moreBtn?.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (document.activeElement && document.activeElement.classList?.contains("inplace-text-editable")) {
+        document.activeElement.blur();
+      }
+      this._syncToolbarMount();
+      const ws = document.getElementById("center-workspace");
+      const prevTop = ws ? ws.scrollTop : 0;
+      const prevLeft = ws ? ws.scrollLeft : 0;
       if (stylePopover) stylePopover.style.display = "none";
       const isOpen = this.moreMenuEl.style.display === "flex";
       if (isOpen) {
         this.moreMenuEl.style.display = "none";
+        if (ws) requestAnimationFrame(() => { ws.scrollTop = prevTop; ws.scrollLeft = prevLeft; });
         return;
       }
       this._pendingSettings = {
@@ -786,6 +809,7 @@ export class InlineTextEditor {
       if (settingsView) settingsView.style.display = "flex";
       if (fontView) fontView.style.display = "none";
       this.moreMenuEl.style.display = "flex";
+      if (ws) requestAnimationFrame(() => { ws.scrollTop = prevTop; ws.scrollLeft = prevLeft; });
     });
 
     this.moreMenuEl.querySelector("#bs-cancel-btn")?.addEventListener("click", () => {
@@ -1809,9 +1833,36 @@ export class InlineTextEditor {
     }, 30);
   }
 
+  _isMobileLayout() {
+    return typeof window !== "undefined" && window.innerWidth <= 768;
+  }
+
+  _syncToolbarMount() {
+    if (!this.miniToolbarEl || !this.moreMenuEl) return;
+    const dock = document.getElementById("mobile-bottom-dock");
+    if (this._isMobileLayout() && dock) {
+      if (this.miniToolbarEl.parentElement !== dock) dock.appendChild(this.miniToolbarEl);
+      if (this.moreMenuEl.parentElement !== dock) dock.appendChild(this.moreMenuEl);
+      this.miniToolbarEl.style.position = "";
+      this.miniToolbarEl.style.top = "";
+      this.miniToolbarEl.style.left = "";
+      this.miniToolbarEl.style.maxWidth = "";
+      this.miniToolbarEl.style.flexWrap = "";
+    } else {
+      if (this.miniToolbarEl.parentElement !== document.body) document.body.appendChild(this.miniToolbarEl);
+      if (this.moreMenuEl.parentElement !== document.body) document.body.appendChild(this.moreMenuEl);
+      this.miniToolbarEl.style.maxWidth = "calc(100vw - 16px)";
+      this.miniToolbarEl.style.flexWrap = "wrap";
+    }
+  }
+
   _positionMiniToolbar(box) {
     if (!box || !this.miniToolbarEl) return;
+    this._syncToolbarMount();
     this.miniToolbarEl.style.display = "flex";
+    if (this._isMobileLayout() && this.miniToolbarEl.parentElement?.id === "mobile-bottom-dock") {
+      return;
+    }
     this.miniToolbarEl.style.position = "fixed";
     const rect = box.getBoundingClientRect();
     const actualWidth = this.miniToolbarEl.offsetWidth || 310;

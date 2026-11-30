@@ -363,7 +363,7 @@ class _PdfEditorWebViewScreenState extends State<PdfEditorWebViewScreen> {
     return PopScope(
       canPop: true,
       child: Scaffold(
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         backgroundColor: const Color(0xFFF8FAFC),
         body: SafeArea(
           child: _webViewController != null
