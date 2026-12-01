@@ -643,19 +643,28 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
     }
 
     try {
-      const resources = page.node.Resources ? page.node.Resources() : null;
-      const xObjects = resources ? resources.lookup(PDFName.of("XObject")) : null;
-      if (xObjects && typeof xObjects.entries === "function") {
+      const seenForms = new Set();
+      const collectFormXObjects = (res) => {
+        if (!res || typeof res.lookup !== "function") return;
+        const xObjects = res.lookup(PDFName.of("XObject"));
+        if (!xObjects || typeof xObjects.entries !== "function") return;
         for (const [xKey, xVal] of xObjects.entries()) {
+          const refKey = xVal ? xVal.toString() : "";
+          if (refKey && seenForms.has(refKey)) continue;
+          if (refKey) seenForms.add(refKey);
           const xStream = pdfDoc.context.lookup(xVal);
           if (xStream && xStream instanceof PDFRawStream) {
             const subtype = xStream.dict.get(PDFName.of("Subtype"));
             if (subtype && subtype.toString() === "/Form") {
-              streamEntries.push({ ref: xVal, parent: xObjects, key: xKey });
+              streamEntries.push({ ref: xVal, parent: xObjects, key: xKey, isFormXObject: true });
+              const subRes = xStream.dict.lookup(PDFName.of("Resources"));
+              if (subRes) collectFormXObjects(subRes);
             }
           }
         }
-      }
+      };
+      const resources = page.node.Resources ? page.node.Resources() : null;
+      collectFormXObjects(resources);
     } catch (_) {}
 
     const toUnicodeMaps = buildPageToUnicodeMaps(pdfDoc, page, pdfLib);
@@ -695,20 +704,24 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
         }
       }
 
+      const norm = (s) => String(s || "").replace(/\s+/g, "");
+      const normOriginal = norm(originalText);
+
       for (let oi = 0; oi < ops.length; oi++) {
         const op = ops[oi];
         const opTrim = op.text.trim();
         if (!opTrim) continue;
+        const opNorm = norm(opTrim);
 
         // Track tight coordinate match for CID/custom-encoded streams lacking ToUnicode
-        if (Math.abs(op.y - targetY) <= 5.5 && op.x >= targetX - 8 && op.x <= targetX + Math.max(24, x1 - x0) + 8) {
+        if (!entry.isFormXObject && Math.abs(op.y - targetY) <= 10 && op.x >= targetX - 12 && op.x <= targetX + Math.max(24, x1 - x0) + 12) {
           const d = Math.hypot(op.x - targetX, op.y - targetY);
           if (d < coordBestDist) {
             coordBestDist = d;
             const sameSpanExtras = [];
             for (let oj = oi + 1; oj < Math.min(ops.length, oi + 10); oj++) {
               const nx = ops[oj];
-              if (Math.abs(nx.y - op.y) <= 4 && nx.x >= targetX - 8 && nx.x <= targetX + Math.max(24, x1 - x0) + 8) {
+              if (Math.abs(nx.y - op.y) <= 6 && nx.x >= targetX - 12 && nx.x <= targetX + Math.max(24, x1 - x0) + 12) {
                 sameSpanExtras.push(nx);
               } else break;
             }
@@ -716,10 +729,10 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
           }
         }
 
-        const isExact = opTrim === originalText;
-        const isSubstring = !isExact && opTrim.includes(originalText);
+        const isExact = opTrim === originalText || (normOriginal && opNorm === normOriginal);
+        const isSubstring = !isExact && (opTrim.includes(originalText) || (normOriginal && opNorm.includes(normOriginal)));
         if (isExact || isSubstring) {
-          const dist = Math.hypot(op.x - targetX, op.y - targetY);
+          const dist = entry.isFormXObject ? 20 : Math.hypot(op.x - targetX, op.y - targetY);
           const penalty = isExact ? 0 : 40;
           const score = dist + penalty;
           if (score < bestScore) {
@@ -729,21 +742,22 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
           continue;
         }
 
-        if (originalText.startsWith(opTrim) || originalText.includes(opTrim)) {
+        if (originalText.startsWith(opTrim) || originalText.includes(opTrim) || (normOriginal && (normOriginal.startsWith(opNorm) || normOriginal.includes(opNorm)))) {
           let combined = op.text;
           const extraOps = [];
-          for (let oj = oi + 1; oj < Math.min(ops.length, oi + 8); oj++) {
+          for (let oj = oi + 1; oj < Math.min(ops.length, oi + 12); oj++) {
             const nextOp = ops[oj];
-            if (Math.abs(nextOp.y - op.y) > 6) break;
+            if (Math.abs(nextOp.y - op.y) > 10) break;
             combined += nextOp.text;
             extraOps.push(nextOp);
             const combTrim = combined.trim();
-            if (combTrim === originalText || combTrim.includes(originalText)) {
-              const dist = Math.hypot(op.x - targetX, op.y - targetY);
+            const combNorm = norm(combTrim);
+            if (combTrim === originalText || combTrim.includes(originalText) || (normOriginal && (combNorm === normOriginal || combNorm.includes(normOriginal)))) {
+              const dist = entry.isFormXObject ? 20 : Math.hypot(op.x - targetX, op.y - targetY);
               const score = dist + 10;
               if (score < bestScore) {
                 bestScore = score;
-                bestMatch = { entry, contentStr, op, extraOps, isExact: combTrim === originalText };
+                bestMatch = { entry, contentStr, op, extraOps, isExact: combTrim === originalText || combNorm === normOriginal };
               }
               break;
             }
