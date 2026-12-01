@@ -444,6 +444,11 @@ export class InlineTextEditor {
         <button type="button" class="mini-btn delete-btn" id="mt-delete-btn" title="Delete text" style="height: 26px; padding: 0 6px;">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
+
+        <!-- Settings Gear Button (Opens Integrated Bottom Settings Panel) -->
+        <button type="button" class="mini-btn" id="mt-more-btn" title="Text Settings" style="height: 26px; padding: 0 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
         <span id="mt-overflow-pill" style="display: none; font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 4px; padding: 1px 5px; cursor: pointer;" title="Replacement text exceeds available width. Click to scale down.">⚠ Fit</span>
         <div id="mt-error-banner" style="display: none; width: 100%; max-width: 100%; box-sizing: border-box; flex-basis: 100%; flex-wrap: wrap; margin-top: 4px; padding: 5px 8px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; color: #b91c1c; font-size: 11px; align-items: center; justify-content: space-between; gap: 6px;">
           <span id="mt-error-text" style="flex: 1 1 180px; min-width: 0; word-break: break-word; line-height: 1.3;"></span>
@@ -549,7 +554,12 @@ export class InlineTextEditor {
     });
 
     this._syncToolbarMount();
-    window.addEventListener("resize", () => this._syncToolbarMount());
+    const onViewportChange = () => {
+      this._syncToolbarMount();
+      if (this.activeBoxEl) this._positionMiniToolbar(this.activeBoxEl);
+    };
+    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("orientationchange", () => setTimeout(onViewportChange, 120));
 
     // 3. Unified Searchable A-Z Font Picker Popover (No Categories)
     this.fontDropdownEl = document.createElement("div");
@@ -1568,6 +1578,17 @@ export class InlineTextEditor {
     }
   }
 
+  _classifySelectionBlock(baseRect, textToShow, fontSize) {
+    const rawW = Math.max(1, (baseRect.x1 - baseRect.x0));
+    const rawH = Math.max(1, (baseRect.y1 - baseRect.y0));
+    const lines = String(textToShow || "").split(/\r?\n/).filter(Boolean);
+    const fSize = Math.max(6, Number(fontSize) || 12);
+    if (lines.length > 1 || rawH >= fSize * 1.85 || (rawH / rawW >= 0.95 && rawH >= 22)) {
+      return "vertical-rect";
+    }
+    return "compact-block";
+  }
+
   _buildInPlaceBox(pageIndex, span, originalHighlightEl, textToShow, preservedRect = null) {
     if (this.activeBoxEl) {
       this.activeBoxEl.remove();
@@ -1594,26 +1615,29 @@ export class InlineTextEditor {
     const { x0, y0, x1, y1 } = baseRect;
     const width = Math.max(16, (x1 - x0) * scale);
     const height = Math.max(12, (y1 - y0) * scale);
+    const blockType = this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
+    const isVerticalRect = blockType === "vertical-rect";
 
     this.customBoxRect = { ...baseRect };
     this._clearCommitError();
 
     const box = document.createElement("div");
-    box.className = "inplace-text-box word-style-editor";
+    box.className = `inplace-text-box word-style-editor selection-${blockType}`;
+    box.dataset.selectionType = blockType;
     box.style.position = "absolute";
     box.style.left = `${x0 * scale}px`;
     box.style.top = `${y0 * scale}px`;
     box.style.minWidth = `${width}px`;
-    box.style.width = baseRect.hasCustomWidth ? `${width}px` : "max-content";
-    box.style.maxWidth = baseRect.hasCustomWidth ? `${width}px` : `calc(100% - ${x0 * scale + 4}px)`;
+    box.style.width = (baseRect.hasCustomWidth || isVerticalRect) ? `${width}px` : "max-content";
+    box.style.maxWidth = (baseRect.hasCustomWidth || isVerticalRect) ? `${width}px` : `calc(100% - ${x0 * scale + 4}px)`;
     box.style.height = `${height}px`;
     box.style.minHeight = `${height}px`;
     box.style.boxSizing = "border-box";
     box.style.background = "transparent";
     box.style.border = "1.5px solid #2563eb";
-    box.style.borderRadius = this._isAndroidApp() ? "0" : "2px";
-    box.style.boxShadow = this._isAndroidApp() ? "none" : "0 1px 6px rgba(37, 99, 235, 0.22)";
-    box.style.padding = "0";
+    box.style.borderRadius = "0";
+    box.style.boxShadow = "none";
+    box.style.padding = isVerticalRect ? "3px 5px" : "1px 2px";
     box.style.display = "inline-flex";
     box.style.alignItems = "flex-start";
     box.style.zIndex = "80";
@@ -1624,8 +1648,8 @@ export class InlineTextEditor {
     editableDiv.contentEditable = isTouch ? "false" : "true";
     editableDiv.spellcheck = false;
     editableDiv.innerText = textToShow;
-    editableDiv.style.whiteSpace = baseRect.hasCustomWidth ? "pre-wrap" : "pre";
-    editableDiv.style.wordBreak = baseRect.hasCustomWidth ? "break-word" : "normal";
+    editableDiv.style.whiteSpace = (baseRect.hasCustomWidth || isVerticalRect) ? "pre-wrap" : "pre";
+    editableDiv.style.wordBreak = (baseRect.hasCustomWidth || isVerticalRect) ? "break-word" : "normal";
     editableDiv.style.minWidth = `${width}px`;
     editableDiv.style.width = "100%";
     editableDiv.style.outline = "none";
@@ -1642,10 +1666,8 @@ export class InlineTextEditor {
 
     box.appendChild(editableDiv);
 
-    // 4 Corner Handles in Android App (NW, NE, SW, SE), 8 Handles on Website
-    const handleDirs = this._isAndroidApp()
-      ? ["nw", "ne", "sw", "se"]
-      : ["nw", "n", "ne", "w", "e", "sw", "s", "se"];
+    // 4 White Circular Corner Handles (NW, NE, SW, SE) with mouse + touch support
+    const handleDirs = ["nw", "ne", "sw", "se"];
     const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
     handleDirs.forEach(dir => {
       const handle = document.createElement("div");

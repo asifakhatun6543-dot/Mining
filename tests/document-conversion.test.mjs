@@ -196,9 +196,10 @@ async function runConversionTests() {
   assert.equal(pptxPdfRes.pageCount, 2, "PPTX -> PDF must render all slides in order");
   console.log("PASS [6/6]: PowerPoint (.pptx) -> PDF preserves slide dimensions & positioned text");
 
-  // 7. Verify 8-handle resize & Done commit UI invariants in text-editor.js
+  // 7. Verify 4-corner-handle resize, automatic block classification & Done commit UI invariants in text-editor.js
   const editorSrc = fs.readFileSync(path.join(ROOT, "js/text-editor.js"), "utf8");
-  assert.ok(editorSrc.includes('["nw", "n", "ne", "w", "e", "sw", "s", "se"]'), "8 resize handles must exist");
+  assert.ok(editorSrc.includes('["nw", "ne", "sw", "se"]'), "4 corner resize handles must exist");
+  assert.ok(editorSrc.includes("_classifySelectionBlock") && editorSrc.includes("compact-block") && editorSrc.includes("vertical-rect"), "Automatic Compact Block & Vertical Rectangle classification must exist");
   assert.ok(editorSrc.includes("async applyEdit()"), "applyEdit must be async and await commit before closing");
   assert.ok(editorSrc.includes("mt-error-banner"), "Inline error banner must keep toolbar open on commit failure");
 
