@@ -535,34 +535,21 @@ html, body {
     min-height: 100px;
   }
 
-  /* Mobile Contextual Editing Bar (Docked in Dedicated #mobile-bottom-dock, Never Overlapping Document) */
+  /* Compact Floating Contextual Toolbar Above Selected Text (Edit/Done, T↑, T↓, Settings, Delete) */
   .floating-mini-toolbar {
-    position: static !important;
-    top: auto !important;
-    left: auto !important;
-    right: auto !important;
-    bottom: auto !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
-    overflow-y: visible !important;
-    -webkit-overflow-scrolling: touch !important;
+    position: fixed !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+    overflow: visible !important;
     flex-wrap: nowrap !important;
-    height: auto !important;
-    min-height: 46px !important;
-    padding: 5px 8px !important;
-    gap: 6px !important;
-    border-radius: 0 !important;
-    border: none !important;
-    border-top: 1px solid #e2e8f0 !important;
-    box-shadow: none !important;
-    z-index: 45 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.22) !important;
+    z-index: 2100 !important;
     box-sizing: border-box !important;
-    animation: none !important;
-  }
-
-  .floating-mini-toolbar::-webkit-scrollbar {
-    display: none !important;
   }
 
   /* Integrated Bottom Settings / Font Panel inside #mobile-bottom-dock */
