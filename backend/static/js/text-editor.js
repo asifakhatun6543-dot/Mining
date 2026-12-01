@@ -1611,8 +1611,8 @@ export class InlineTextEditor {
     box.style.boxSizing = "border-box";
     box.style.background = "transparent";
     box.style.border = "1.5px solid #2563eb";
-    box.style.borderRadius = "2px";
-    box.style.boxShadow = "0 1px 6px rgba(37, 99, 235, 0.22)";
+    box.style.borderRadius = this._isAndroidApp() ? "0" : "2px";
+    box.style.boxShadow = this._isAndroidApp() ? "none" : "0 1px 6px rgba(37, 99, 235, 0.22)";
     box.style.padding = "0";
     box.style.display = "inline-flex";
     box.style.alignItems = "flex-start";
@@ -1642,8 +1642,10 @@ export class InlineTextEditor {
 
     box.appendChild(editableDiv);
 
-    // 8 Resize Handles (TL, TC, TR, ML, MR, BL, BC, BR) with mouse + touch support
-    const handleDirs = ["nw", "n", "ne", "w", "e", "sw", "s", "se"];
+    // 4 Corner Handles in Android App (NW, NE, SW, SE), 8 Handles on Website
+    const handleDirs = this._isAndroidApp()
+      ? ["nw", "ne", "sw", "se"]
+      : ["nw", "n", "ne", "w", "e", "sw", "s", "se"];
     const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
     handleDirs.forEach(dir => {
       const handle = document.createElement("div");
