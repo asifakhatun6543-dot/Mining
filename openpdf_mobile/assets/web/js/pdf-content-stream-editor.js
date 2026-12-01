@@ -133,6 +133,17 @@ function parseToUnicodeCMap(cmapStr) {
   }
   const bfrangeRe = /beginbfrange([\s\S]*?)endbfrange/g;
   while ((m = bfrangeRe.exec(cmapStr)) !== null) {
+    const arrRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\[([\s\S]*?)\]/g;
+    let am;
+    while ((am = arrRe.exec(m[1])) !== null) {
+      const start = parseInt(am[1], 16);
+      const end = parseInt(am[2], 16);
+      const padLen = am[1].length;
+      const dests = [...am[3].matchAll(/<([0-9a-fA-F]+)>/g)].map(x => decodeHexUtf16(x[1]));
+      for (let c = start, idx = 0; c <= end && idx < dests.length && idx < 512; c++, idx++) {
+        if (dests[idx]) map.set(c.toString(16).toUpperCase().padStart(padLen, "0"), dests[idx]);
+      }
+    }
     const lineRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g;
     let rm;
     while ((rm = lineRe.exec(m[1])) !== null) {
@@ -153,22 +164,42 @@ function buildPageToUnicodeMaps(pdfDoc, page, pdfLib) {
   try {
     const { PDFName, PDFRawStream, decodePDFRawStream } = pdfLib || {};
     if (!PDFName || !decodePDFRawStream) return fontMaps;
-    const resources = page.node.Resources ? page.node.Resources() : null;
-    const fonts = resources ? resources.lookup(PDFName.of("Font")) : null;
-    if (!fonts || typeof fonts.entries !== "function") return fontMaps;
-    for (const [fKey, fVal] of fonts.entries()) {
-      const fName = fKey.toString().replace(/^\//, "");
-      const fDict = pdfDoc.context.lookup(fVal);
-      if (!fDict || typeof fDict.lookup !== "function") continue;
-      const tuStream = fDict.lookup(PDFName.of("ToUnicode"));
-      if (tuStream && tuStream instanceof PDFRawStream) {
-        const bytes = decodePDFRawStream(tuStream).decode();
-        let str = "";
-        for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
-        const parsed = parseToUnicodeCMap(str);
-        if (parsed.size > 0) fontMaps.set(fName, parsed);
+    const seenRes = new Set();
+    const scanResources = (res) => {
+      if (!res || typeof res.lookup !== "function") return;
+      const fonts = res.lookup(PDFName.of("Font"));
+      if (fonts && typeof fonts.entries === "function") {
+        for (const [fKey, fVal] of fonts.entries()) {
+          const fName = fKey.toString().replace(/^\//, "");
+          if (fontMaps.has(fName)) continue;
+          const fDict = pdfDoc.context.lookup(fVal);
+          if (!fDict || typeof fDict.lookup !== "function") continue;
+          const tuStream = fDict.lookup(PDFName.of("ToUnicode"));
+          if (tuStream && tuStream instanceof PDFRawStream) {
+            const bytes = decodePDFRawStream(tuStream).decode();
+            let str = "";
+            for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+            const parsed = parseToUnicodeCMap(str);
+            if (parsed.size > 0) fontMaps.set(fName, parsed);
+          }
+        }
       }
-    }
+      const xObjects = res.lookup(PDFName.of("XObject"));
+      if (xObjects && typeof xObjects.entries === "function") {
+        for (const [, xVal] of xObjects.entries()) {
+          const rk = xVal ? xVal.toString() : "";
+          if (rk && seenRes.has(rk)) continue;
+          if (rk) seenRes.add(rk);
+          const xStream = pdfDoc.context.lookup(xVal);
+          if (xStream && xStream instanceof PDFRawStream) {
+            const subRes = xStream.dict.lookup(PDFName.of("Resources"));
+            if (subRes) scanResources(subRes);
+          }
+        }
+      }
+    };
+    const resources = page.node.Resources ? page.node.Resources() : null;
+    scanResources(resources);
   } catch (_) {}
   return fontMaps;
 }
@@ -709,11 +740,8 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
 
       for (let oi = 0; oi < ops.length; oi++) {
         const op = ops[oi];
-        const opTrim = op.text.trim();
-        if (!opTrim) continue;
-        const opNorm = norm(opTrim);
 
-        // Track tight coordinate match for CID/custom-encoded streams lacking ToUnicode
+        // Track tight coordinate match for CID/custom-encoded streams even if decoded text is empty
         if (!entry.isFormXObject && Math.abs(op.y - targetY) <= 10 && op.x >= targetX - 12 && op.x <= targetX + Math.max(24, x1 - x0) + 12) {
           const d = Math.hypot(op.x - targetX, op.y - targetY);
           if (d < coordBestDist) {
@@ -728,6 +756,10 @@ export function editPageContentStream(pdfDoc, page, edit, pageBox, pdfLib) {
             coordCandidate = { entry, contentStr, op, extraOps: sameSpanExtras, isExact: true, matchedByCoords: true };
           }
         }
+
+        const opTrim = op.text.trim();
+        if (!opTrim) continue;
+        const opNorm = norm(opTrim);
 
         const isExact = opTrim === originalText || (normOriginal && opNorm === normOriginal);
         const isSubstring = !isExact && (opTrim.includes(originalText) || (normOriginal && opNorm.includes(normOriginal)));
