@@ -83,6 +83,13 @@ export class TextSelectionManager {
           boxEl.style.height = `${Math.max(10, (y1 - y0) * scale)}px`;
 
           span._origHighlightEl = boxEl;
+          if (block.lines.length > 1) {
+            span._groupBbox = block.bbox;
+            span._groupSelectionType = block.selection_type || "compact-block";
+          } else {
+            span._groupBbox = null;
+            span._groupSelectionType = null;
+          }
 
           // If this span already has an active edit or replacement cover, hide the raw highlight
           const hasEdit = State.pendingTextEdits.some(e => 

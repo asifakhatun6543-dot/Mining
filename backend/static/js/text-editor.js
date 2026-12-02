@@ -1311,7 +1311,9 @@ export class InlineTextEditor {
     editableDiv.style.fontWeight = this.isBold ? "bold" : "normal";
     editableDiv.style.fontStyle = this.isItalic ? "italic" : "normal";
     editableDiv.style.textDecoration = this.isUnderline ? "underline" : "none";
-    editableDiv.style.color = this.currentColorHex;
+    editableDiv.style.color = (editableDiv.contentEditable !== "true" && !this.userChangedStyle && (editableDiv.innerText || "").trim() === (this.currentSpanData?.span?.text || "").trim())
+      ? "transparent"
+      : this.currentColorHex;
     editableDiv.style.textAlign = this.currentAlignment;
     editableDiv.style.letterSpacing = this.currentLetterSpacing ? `${this.currentLetterSpacing * scale}px` : "normal";
   }
@@ -1601,13 +1603,19 @@ export class InlineTextEditor {
     if (span._coverEl) {
       span._coverEl.style.visibility = "hidden";
     }
+    if (originalHighlightEl) {
+      originalHighlightEl.style.visibility = "hidden";
+    }
 
     const scale = State.zoomScale;
+    const initBbox = (!preservedRect && Array.isArray(span._groupBbox) && span._groupBbox.length >= 4)
+      ? span._groupBbox
+      : span.bbox;
     const baseRect = preservedRect || {
-      x0: span.bbox[0],
-      y0: span.bbox[1],
-      x1: span.bbox[2],
-      y1: span.bbox[3],
+      x0: initBbox[0],
+      y0: initBbox[1],
+      x1: initBbox[2],
+      y1: initBbox[3],
       hasCustomWidth: false,
       hasCustomHeight: false,
       moved: false
@@ -1615,7 +1623,9 @@ export class InlineTextEditor {
     const { x0, y0, x1, y1 } = baseRect;
     const width = Math.max(16, (x1 - x0) * scale);
     const height = Math.max(12, (y1 - y0) * scale);
-    const blockType = this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
+    const blockType = (!preservedRect && span._groupSelectionType)
+      ? span._groupSelectionType
+      : this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
     const isVerticalRect = blockType === "vertical-rect";
 
     this.customBoxRect = { ...baseRect };
@@ -1868,6 +1878,7 @@ export class InlineTextEditor {
     const editableDiv = this.activeBoxEl.querySelector(".inplace-text-editable");
     if (!editableDiv) return;
     editableDiv.contentEditable = "true";
+    editableDiv.style.color = this.currentColorHex;
     editableDiv.style.cursor = "text";
     editableDiv.style.userSelect = "text";
     const okLabel = this.miniToolbarEl?.querySelector("#mt-ok-label");
@@ -2466,6 +2477,9 @@ export class InlineTextEditor {
     }
     this._clearCommitError();
     this.customBoxRect = null;
+    if (this.currentSpanData?.element) {
+      this.currentSpanData.element.style.visibility = "";
+    }
     this.miniToolbarEl.style.display = "none";
     this.moreMenuEl.style.display = "none";
     this.currentSpanData = null;

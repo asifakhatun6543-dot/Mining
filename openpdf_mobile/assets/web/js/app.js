@@ -900,12 +900,62 @@ class OpenPDFStudioApp {
         }
       });
 
-      const blocks = lines.map((line, lineIdx) => ({
-        number: lineIdx,
-        type: 0,
-        bbox: line.bbox,
-        lines: [line]
-      }));
+      const groups = [];
+      lines.forEach(ln => {
+        const lnSize = Math.max(...ln.spans.map(s => s.size || 12), 12);
+        let placed = false;
+        for (let gi = groups.length - 1; gi >= 0; gi--) {
+          const grp = groups[gi];
+          const prev = grp[grp.length - 1];
+          const prevSize = Math.max(...prev.spans.map(s => s.size || 12), 12);
+          const refSize = Math.max(lnSize, prevSize);
+          const vGap = ln.bbox[1] - prev.bbox[3];
+          if (vGap > Math.max(6, refSize * 1.35) || vGap < -refSize * 0.55) continue;
+          if (Math.abs(lnSize - prevSize) > Math.max(3, prevSize * 0.35)) continue;
+          if (Math.min(prev.bbox[2], ln.bbox[2]) <= Math.max(prev.bbox[0], ln.bbox[0])) continue;
+
+          const grpW = Math.max(1, Math.max(...grp.map(g => g.bbox[2])) - Math.min(...grp.map(g => g.bbox[0])));
+          const isNarrowVertical = grpW < Math.max(140, refSize * 11);
+          const maxGroupLines = isNarrowVertical ? 2 : 3;
+          if (grp.length >= maxGroupLines) continue;
+
+          const prevCx = (prev.bbox[0] + prev.bbox[2]) * 0.5;
+          const lnCx = (ln.bbox[0] + ln.bbox[2]) * 0.5;
+          const alignTol = Math.max(14, refSize * 1.2);
+          const aligned =
+            Math.abs(ln.bbox[0] - prev.bbox[0]) <= alignTol ||
+            Math.abs(lnCx - prevCx) <= alignTol ||
+            Math.abs(ln.bbox[2] - prev.bbox[2]) <= alignTol;
+          if (aligned) {
+            grp.push(ln);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) groups.push([ln]);
+      });
+
+      const blocks = groups.map((grp, blockIdx) => {
+        const bbox = [
+          Math.round(Math.min(...grp.map(g => g.bbox[0])) * 100) / 100,
+          Math.round(Math.min(...grp.map(g => g.bbox[1])) * 100) / 100,
+          Math.round(Math.max(...grp.map(g => g.bbox[2])) * 100) / 100,
+          Math.round(Math.max(...grp.map(g => g.bbox[3])) * 100) / 100
+        ];
+        const rawW = Math.max(1, bbox[2] - bbox[0]);
+        const rawH = Math.max(1, bbox[3] - bbox[1]);
+        const avgSize = grp.reduce((acc, g) => acc + (g.spans[0]?.size || 12), 0) / grp.length;
+        const selectionType = (grp.length > 1 && rawW < Math.max(140, avgSize * 11)) || rawH >= avgSize * 1.85
+          ? "vertical-rect"
+          : "compact-block";
+        return {
+          number: blockIdx,
+          type: 0,
+          bbox,
+          lines: grp,
+          selection_type: selectionType
+        };
+      });
 
       pages.push({
         page_number: pageNum - 1,
