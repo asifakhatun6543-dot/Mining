@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:printing/printing.dart';
@@ -238,6 +239,46 @@ class FileService {
           onLayout: (_) async => bytes,
           name: docName ?? 'Document.pdf',
         );
+      }
+    } catch (_) {}
+  }
+
+  /// Sanitizes a filename to prevent path traversal or invalid filesystem characters.
+  static String sanitizeTempFileName(String fileName) {
+    final base = p.basename(fileName.replaceAll(r'\', '/')).trim();
+    final cleaned = base.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+      return 'converted_output.bin';
+    }
+    return cleaned;
+  }
+
+  /// Creates an isolated, collision-free temporary file path for a conversion job.
+  Future<String> getTempFilePath(String fileName) async {
+    final tempRoot = await getTemporaryDirectory();
+    final uniqueDir = Directory(
+      p.join(tempRoot.path, 'openpdf_conv_${DateTime.now().microsecondsSinceEpoch}'),
+    );
+    if (!await uniqueDir.exists()) {
+      await uniqueDir.create(recursive: true);
+    }
+    final safeName = sanitizeTempFileName(fileName);
+    return p.join(uniqueDir.path, safeName);
+  }
+
+  /// Cleans up stale conversion temp directories older than [maxAge] without touching active downloads.
+  Future<void> cleanupStaleTempConversions({Duration maxAge = const Duration(hours: 6)}) async {
+    try {
+      final tempRoot = await getTemporaryDirectory();
+      if (!await tempRoot.exists()) return;
+      final cutoff = DateTime.now().subtract(maxAge);
+      await for (final entity in tempRoot.list()) {
+        if (entity is Directory && p.basename(entity.path).startsWith('openpdf_conv_')) {
+          final stat = await entity.stat();
+          if (stat.modified.isBefore(cutoff)) {
+            await entity.delete(recursive: true);
+          }
+        }
       }
     } catch (_) {}
   }

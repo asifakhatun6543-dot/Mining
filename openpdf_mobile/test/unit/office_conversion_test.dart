@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpdf_studio/core/services/file_service.dart';
 import 'package:openpdf_studio/core/services/office_conversion_service.dart';
 
 void main() {
@@ -67,6 +68,12 @@ void main() {
       );
       expect(report.summary.contains('shared-js-conversion-engine'), true);
       expect(report.summary.contains('not authenticated originals'), true);
+    });
+
+    test('FileService.sanitizeTempFileName prevents path traversal and unsafe characters', () {
+      expect(FileService.sanitizeTempFileName('../../etc/passwd'), 'passwd');
+      expect(FileService.sanitizeTempFileName(r'..\..\secret\my doc (1).pdf'), 'my_doc__1_.pdf');
+      expect(FileService.sanitizeTempFileName('..'), 'converted_output.bin');
     });
   });
 }
