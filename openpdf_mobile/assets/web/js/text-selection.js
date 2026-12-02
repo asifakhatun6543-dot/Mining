@@ -26,8 +26,12 @@ export class TextSelectionManager {
     });
 
     State.subscribe("pageRendered", ({ pageIndex }) => {
-      if (State.activeTool === "edit-text" || State.activeTool === "select" || State.activeTool === "redact" || State.activeTool === "whiteout") {
-        this.renderTextOverlaysForPage(pageIndex);
+      // Always pre-render/index all lines immediately after page render for instant text selection
+      this.renderTextOverlaysForPage(pageIndex);
+      const overlayLayer = document.getElementById(`page-overlay-${pageIndex}`);
+      if (overlayLayer) {
+        const isInteractive = ["edit-text", "select", "redact", "whiteout"].includes(State.activeTool);
+        overlayLayer.classList.toggle("edit-text-active", isInteractive);
       }
     });
   }
@@ -39,11 +43,11 @@ export class TextSelectionManager {
 
       if (activeTool === "edit-text" || activeTool === "select" || activeTool === "redact" || activeTool === "whiteout") {
         overlayLayer.classList.add("edit-text-active");
-        this.renderTextOverlaysForPage(pno);
+        if (!overlayLayer.querySelector(".text-span-highlight")) {
+          this.renderTextOverlaysForPage(pno);
+        }
       } else {
         overlayLayer.classList.remove("edit-text-active");
-        // Clear raw text highlight boxes (preserve edited text overlays so they remain visible)
-        overlayLayer.querySelectorAll(".text-span-highlight:not(.edited-text-overlay)").forEach(el => el.remove());
       }
     }
   }

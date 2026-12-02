@@ -685,3 +685,15 @@
   display: block !important;
   z-index: 15 !important;
 }
+
+/* Non-Text Object Selection & 4 Corner Resize Handles */
+.custom-rendered-annot .annot-resize-handle {
+  display: none;
+}
+.custom-rendered-annot.selected {
+  outline: 1.5px solid #2563eb;
+  outline-offset: 0;
+}
+.custom-rendered-annot.selected .annot-resize-handle {
+  display: block;
+}

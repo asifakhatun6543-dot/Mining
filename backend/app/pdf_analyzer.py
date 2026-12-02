@@ -53,6 +53,15 @@ class PDFAnalyzer:
                     or abs(ln_cx - prev_cx) <= align_tol
                     or abs(ln.bbox[2] - prev.bbox[2]) <= align_tol
                 )
+                # Determine if this group is a narrow/vertical column (max 2 lines) or compact block (max 3 lines)
+                grp_x0 = min(g.bbox[0] for g in grp)
+                grp_x1 = max(g.bbox[2] for g in grp)
+                grp_w = max(1.0, grp_x1 - grp_x0)
+                is_narrow_vertical = grp_w < max(140.0, ref_size * 11.0)
+                max_group_lines = 2 if is_narrow_vertical else 3
+                if len(grp) >= max_group_lines:
+                    continue
+
                 if aligned:
                     grp.append(ln)
                     placed = True

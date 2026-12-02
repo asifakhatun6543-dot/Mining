@@ -798,12 +798,131 @@ export class ToolbarManager {
       });
       el.appendChild(delBtn);
 
-      // Click to select
-      el.addEventListener("click", (e) => {
+      // Click / PointerDown to select & smoothly drag non-text objects (images, signatures, shapes, stamps)
+      el.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".annot-delete-btn") || e.target.closest(".text-resize-handle")) return;
         e.stopPropagation();
         overlayLayer.querySelectorAll(".custom-rendered-annot.selected").forEach(item => item.classList.remove("selected"));
         el.classList.add("selected");
+
+        if (a.type === "watermark") return;
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origRect = [...a.rect];
+        const pDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
+        const boxW = Math.abs(origRect[2] - origRect[0]);
+        const boxH = Math.abs(origRect[3] - origRect[1]);
+        let moved = false;
+
+        const onMove = (mv) => {
+          const dx = (mv.clientX - startX) / scale;
+          const dy = (mv.clientY - startY) / scale;
+          if (!moved && Math.hypot(mv.clientX - startX, mv.clientY - startY) < 3) return;
+          moved = true;
+          const newX0 = Math.max(0, Math.min(pDim.width - boxW, Math.min(origRect[0], origRect[2]) + dx));
+          const newY0 = Math.max(0, Math.min(pDim.height - boxH, Math.min(origRect[1], origRect[3]) + dy));
+          a.rect = [newX0, newY0, newX0 + boxW, newY0 + boxH];
+          el.style.left = `${newX0 * scale}px`;
+          el.style.top = `${newY0 * scale}px`;
+        };
+
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          if (moved) {
+            const finalRect = [...a.rect];
+            HistoryManager.record({
+              type: "annotation_move",
+              item: a,
+              undo: () => { a.rect = origRect; this.renderAnnotationsOnPage(pageIndex); },
+              redo: () => { a.rect = finalRect; this.renderAnnotationsOnPage(pageIndex); }
+            });
+          }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
       });
+
+      // Double-click to edit text / sticky note annotations
+      if (a.type === "text" || a.type === "sticky") {
+        el.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          const updated = prompt("Edit annotation text:", a.properties.text || "");
+          if (updated !== null && updated.trim()) {
+            const prevText = a.properties.text;
+            a.properties.text = updated.trim();
+            HistoryManager.record({
+              type: "annotation_edit",
+              item: a,
+              undo: () => { a.properties.text = prevText; this.renderAnnotationsOnPage(pageIndex); },
+              redo: () => { a.properties.text = updated.trim(); this.renderAnnotationsOnPage(pageIndex); }
+            });
+            this.renderAnnotationsOnPage(pageIndex);
+          }
+        });
+      }
+
+      // 4 White Circular Corner Resize Handles for Non-Text Objects
+      if (a.type !== "watermark" && a.type !== "draw") {
+        ["nw", "ne", "sw", "se"].forEach(dir => {
+          const handle = document.createElement("div");
+          handle.className = `text-resize-handle annot-resize-handle handle-${dir}`;
+          handle.style.touchAction = "none";
+          handle.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origRect = [...a.rect];
+            let l = Math.min(origRect[0], origRect[2]);
+            let t = Math.min(origRect[1], origRect[3]);
+            let w = Math.max(12, Math.abs(origRect[2] - origRect[0]));
+            let h = Math.max(12, Math.abs(origRect[3] - origRect[1]));
+            const pDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
+
+            const onMove = (mv) => {
+              const dx = (mv.clientX - startX) / scale;
+              const dy = (mv.clientY - startY) / scale;
+              let nl = l, nt = t, nw = w, nh = h;
+              if (dir.includes("e")) nw = Math.max(14, w + dx);
+              if (dir.includes("s")) nh = Math.max(14, h + dy);
+              if (dir.includes("w")) { nw = Math.max(14, w - dx); nl = l + (w - nw); }
+              if (dir.includes("n")) { nh = Math.max(14, h - dy); nt = t + (h - nh); }
+              nl = Math.max(0, Math.min(pDim.width - 14, nl));
+              nt = Math.max(0, Math.min(pDim.height - 14, nt));
+              nw = Math.min(pDim.width - nl, nw);
+              nh = Math.min(pDim.height - nt, nh);
+              a.rect = [nl, nt, nl + nw, nt + nh];
+              el.style.left = `${nl * scale}px`;
+              el.style.top = `${nt * scale}px`;
+              el.style.width = `${nw * scale}px`;
+              el.style.height = `${nh * scale}px`;
+            };
+
+            const onUp = () => {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              window.removeEventListener("pointercancel", onUp);
+              const finalRect = [...a.rect];
+              HistoryManager.record({
+                type: "annotation_resize",
+                item: a,
+                undo: () => { a.rect = origRect; this.renderAnnotationsOnPage(pageIndex); },
+                redo: () => { a.rect = finalRect; this.renderAnnotationsOnPage(pageIndex); }
+              });
+            };
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+            window.addEventListener("pointercancel", onUp);
+          });
+          el.appendChild(handle);
+        });
+      }
 
       // Type-specific rendering
       if (a.type === "whiteout") {
