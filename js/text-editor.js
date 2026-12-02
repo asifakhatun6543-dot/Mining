@@ -1699,6 +1699,7 @@ export class InlineTextEditor {
     box.style.maxWidth = (baseRect.hasCustomWidth || isVerticalRect) ? `${width}px` : `calc(100% - ${x0 * scale + 4}px)`;
     box.style.height = `${height}px`;
     box.style.minHeight = `${height}px`;
+    const isTouch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     box.style.boxSizing = "border-box";
     box.style.background = isTouch ? "transparent" : "rgba(255, 255, 255, 0.94)";
     box.style.overflow = "hidden";
@@ -1710,7 +1711,6 @@ export class InlineTextEditor {
     box.style.alignItems = "flex-start";
     box.style.zIndex = "80";
 
-    const isTouch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     const editableDiv = document.createElement("div");
     editableDiv.className = "inplace-text-editable";
     editableDiv.contentEditable = isTouch ? "false" : "true";
@@ -1736,7 +1736,6 @@ export class InlineTextEditor {
 
     // 4 White Circular Corner Handles (NW, NE, SW, SE) with mouse + touch support
     const handleDirs = ["nw", "ne", "sw", "se"];
-    const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
     handleDirs.forEach(dir => {
       const handle = document.createElement("div");
       handle.className = `text-resize-handle handle-${dir}`;
