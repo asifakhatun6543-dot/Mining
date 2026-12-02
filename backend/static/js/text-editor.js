@@ -1591,6 +1591,48 @@ export class InlineTextEditor {
     return "compact-block";
   }
 
+  _collectSpansInBox(pageIndex, pdfRect) {
+    const analysis = window.app?.selectionManager?.extractedPages?.get(pageIndex);
+    if (!analysis || !Array.isArray(analysis.blocks)) {
+      return { spans: [], lines: [], combinedText: "" };
+    }
+    const found = [];
+    for (const block of analysis.blocks) {
+      if (block.type !== 0 || !block.lines) continue;
+      for (const line of block.lines) {
+        for (const sp of (line.spans || [])) {
+          if (!sp.text || !sp.text.trim()) continue;
+          const [sx0, sy0, sx1, sy1] = sp.bbox;
+          const cx = (sx0 + sx1) * 0.5;
+          const cy = (sy0 + sy1) * 0.5;
+          if (
+            cx >= pdfRect.x0 - 4 &&
+            cx <= pdfRect.x1 + 4 &&
+            cy >= pdfRect.y0 - 4 &&
+            cy <= pdfRect.y1 + 4
+          ) {
+            found.push(sp);
+          }
+        }
+      }
+    }
+    found.sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+    const lines = [];
+    for (const sp of found) {
+      const last = lines[lines.length - 1];
+      if (last && Math.abs(sp.bbox[1] - last[0].bbox[1]) <= 4) {
+        last.push(sp);
+      } else {
+        lines.push([sp]);
+      }
+    }
+    const combinedText = lines
+      .map(ln => ln.map(s => (s.currentText !== undefined ? s.currentText : s.text)).join(" ").trim())
+      .filter(Boolean)
+      .join("\n");
+    return { spans: found, lines, combinedText };
+  }
+
   _buildInPlaceBox(pageIndex, span, originalHighlightEl, textToShow, preservedRect = null) {
     if (this.activeBoxEl) {
       this.activeBoxEl.remove();
@@ -1608,25 +1650,40 @@ export class InlineTextEditor {
     }
 
     const scale = State.zoomScale;
+    const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
     const initBbox = (!preservedRect && Array.isArray(span._groupBbox) && span._groupBbox.length >= 4)
       ? span._groupBbox
       : span.bbox;
+    const minPdfW = 135 / Math.max(0.25, scale);
+    const minPdfH = 73 / Math.max(0.25, scale);
+    const rawX0 = preservedRect ? preservedRect.x0 : initBbox[0];
+    const rawY0 = preservedRect ? preservedRect.y0 : initBbox[1];
+    const rawX1 = preservedRect ? preservedRect.x1 : Math.min(pageDim.width, Math.max(initBbox[2], rawX0 + minPdfW));
+    const rawY1 = preservedRect ? preservedRect.y1 : Math.min(pageDim.height, Math.max(initBbox[3], rawY0 + minPdfH));
     const baseRect = preservedRect || {
-      x0: initBbox[0],
-      y0: initBbox[1],
-      x1: initBbox[2],
-      y1: initBbox[3],
+      x0: rawX0,
+      y0: rawY0,
+      x1: rawX1,
+      y1: rawY1,
       hasCustomWidth: false,
       hasCustomHeight: false,
       moved: false
     };
     const { x0, y0, x1, y1 } = baseRect;
-    const width = Math.max(16, (x1 - x0) * scale);
-    const height = Math.max(12, (y1 - y0) * scale);
+    const width = Math.max(preservedRect ? 16 : 135, (x1 - x0) * scale);
+    const height = Math.max(preservedRect ? 12 : 73, (y1 - y0) * scale);
+    const region = this._collectSpansInBox(pageIndex, baseRect);
+    this._regionSelection = region;
+    if (!preservedRect && region.lines.length > 1 && region.combinedText) {
+      textToShow = region.combinedText;
+      region.spans.forEach(rs => {
+        if (rs._origHighlightEl) rs._origHighlightEl.style.visibility = "hidden";
+      });
+    }
     const blockType = (!preservedRect && span._groupSelectionType)
       ? span._groupSelectionType
       : this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
-    const isVerticalRect = blockType === "vertical-rect";
+    const isVerticalRect = blockType === "vertical-rect" || region.lines.length > 1;
 
     this.customBoxRect = { ...baseRect };
     this._clearCommitError();
@@ -1643,7 +1700,8 @@ export class InlineTextEditor {
     box.style.height = `${height}px`;
     box.style.minHeight = `${height}px`;
     box.style.boxSizing = "border-box";
-    box.style.background = "transparent";
+    box.style.background = isTouch ? "transparent" : "rgba(255, 255, 255, 0.94)";
+    box.style.overflow = "hidden";
     box.style.border = "1.5px solid #2563eb";
     box.style.borderRadius = "0";
     box.style.boxShadow = "none";
@@ -1879,6 +1937,9 @@ export class InlineTextEditor {
     if (!editableDiv) return;
     editableDiv.contentEditable = "true";
     editableDiv.style.color = this.currentColorHex;
+    if (this.activeBoxEl) {
+      this.activeBoxEl.style.background = "rgba(255, 255, 255, 0.94)";
+    }
     editableDiv.style.cursor = "text";
     editableDiv.style.userSelect = "text";
     const okLabel = this.miniToolbarEl?.querySelector("#mt-ok-label");
@@ -1971,6 +2032,73 @@ export class InlineTextEditor {
       const { pageIndex, span, element } = this.currentSpanData;
       const editableDiv = this.activeBoxEl.querySelector(".inplace-text-editable");
       const replacementText = editableDiv ? editableDiv.innerText.trim() : (span.currentText || span.text);
+
+      // Multi-line 135x73px region commit: update each changed line's span cleanly without overlapping
+      if (this._regionSelection && this._regionSelection.lines.length > 1) {
+        const editedLines = (editableDiv ? editableDiv.innerText : replacementText).split(/\r?\n/);
+        const regionLines = this._regionSelection.lines;
+        let anyChanged = false;
+        for (let li = 0; li < regionLines.length; li++) {
+          const lnSpans = regionLines[li];
+          const primarySpan = lnSpans[0];
+          const origLine = lnSpans.map(s => (s.currentText !== undefined ? s.currentText : s.text)).join(" ").trim();
+          const newLine = (editedLines[li] !== undefined ? editedLines[li] : "").trim();
+          if (newLine !== origLine || this.userChangedStyle || this.userChangedFont) {
+            anyChanged = true;
+            primarySpan.original_text = primarySpan.original_text || primarySpan.text;
+            primarySpan.currentText = newLine;
+            primarySpan.currentFont = this.currentFont;
+            primarySpan.userChangedFont = !!this.userChangedFont;
+            primarySpan.userChangedStyle = !!this.userChangedStyle;
+            primarySpan.currentFontSize = this.currentFontSize;
+            primarySpan.isBold = this.isBold;
+            primarySpan.isItalic = this.isItalic;
+            primarySpan.isUnderline = this.isUnderline;
+            primarySpan.currentColorHex = this.currentColorHex;
+            primarySpan.currentColorRgb = [...this.currentColorRgb];
+            const lineBbox = [
+              Math.min(...lnSpans.map(s => s.bbox[0])),
+              Math.min(...lnSpans.map(s => s.bbox[1])),
+              Math.max(...lnSpans.map(s => s.bbox[2])),
+              Math.max(...lnSpans.map(s => s.bbox[3]))
+            ];
+            State.addTextEdit({
+              page_number: pageIndex,
+              original_text: lnSpans.map(s => s.original_text || s.text).join(" ").trim(),
+              replacement_text: newLine,
+              bbox: lineBbox,
+              target_bbox: lineBbox,
+              baseline_y: primarySpan.baselineY,
+              target_baseline_y: primarySpan.baselineY,
+              font_name: this.currentFont,
+              original_font: primarySpan.rawFontName || primarySpan.font,
+              loaded_font_name: primarySpan.loadedFontName || "",
+              user_changed_font: !!this.userChangedFont,
+              user_changed_style: !!this.userChangedStyle,
+              opacity: this.currentOpacity !== undefined ? this.currentOpacity : 1.0,
+              angle_deg: this.currentAngleDeg || 0,
+              font_size: this.currentFontSize,
+              text_color: [...this.currentColorRgb],
+              is_bold: this.isBold,
+              is_italic: this.isItalic,
+              is_underline: this.isUnderline,
+              letter_spacing: this.currentLetterSpacing || 0,
+              line_height: this.currentLineHeight || 1.15,
+              alignment: this.currentAlignment || "left",
+              fit_mode: this.currentFitMode || "expand"
+            });
+          }
+        }
+        this.hide();
+        if (anyChanged) {
+          this.reRenderPageEdits(pageIndex);
+          const renderer = window.app?.renderer;
+          if (renderer && typeof renderer.renderPage === "function") {
+            await renderer.renderPage(pageIndex);
+          }
+        }
+        return true;
+      }
 
       // Capture previous state for undo
       const previousText = span.currentText !== undefined ? span.currentText : (span.original_text || span.text);
@@ -2477,6 +2605,12 @@ export class InlineTextEditor {
     }
     this._clearCommitError();
     this.customBoxRect = null;
+    if (this._regionSelection && Array.isArray(this._regionSelection.spans)) {
+      this._regionSelection.spans.forEach(rs => {
+        if (rs._origHighlightEl) rs._origHighlightEl.style.visibility = "";
+      });
+      this._regionSelection = null;
+    }
     if (this.currentSpanData?.element) {
       this.currentSpanData.element.style.visibility = "";
     }
