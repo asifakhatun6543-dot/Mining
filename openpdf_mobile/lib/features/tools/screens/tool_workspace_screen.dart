@@ -994,22 +994,26 @@ class _ToolWorkspaceScreenState extends State<ToolWorkspaceScreen> {
 
         case 'pdf-to-word':
           _resultFile = await OfficeConversionService.instance.pdfToWordDocx(pdfFile: _selectedFile!);
-          _resultDetails = 'Genuine OpenXML .docx generated with headings & paragraphs';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Converted PDF to editable Word (.docx)';
           break;
 
         case 'word-to-pdf':
           _resultFile = await OfficeConversionService.instance.wordToPdf(wordFile: _selectedFile!);
-          _resultDetails = 'Converted Word document into paginated vector PDF';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Converted Word document to PDF';
           break;
 
         case 'pdf-to-excel':
           _resultFile = await OfficeConversionService.instance.pdfToExcelXlsx(pdfFile: _selectedFile!);
-          _resultDetails = 'Structured Excel Spreadsheet (.xlsx) extracted';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Extracted structured Excel (.xlsx)';
           break;
 
         case 'excel-to-pdf':
           _resultFile = await OfficeConversionService.instance.excelToPdf(excelFile: _selectedFile!);
-          _resultDetails = 'Spreadsheet converted into clean table PDF report';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Converted spreadsheet to PDF';
           break;
 
         case 'pdf-to-pptx':
@@ -1022,12 +1026,14 @@ class _ToolWorkspaceScreenState extends State<ToolWorkspaceScreen> {
             customHeight: customH,
             customUnit: _customSlideUnit,
           );
-          _resultDetails = 'Generated PowerPoint slides ($_selectedSlidePreset)';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Generated PowerPoint slides ($_selectedSlidePreset)';
           break;
 
         case 'pptx-to-pdf':
           _resultFile = await OfficeConversionService.instance.pptxToPdf(pptxFile: _selectedFile!);
-          _resultDetails = 'Converted presentation slides into landscape PDF pages';
+          _resultDetails = OfficeConversionService.instance.lastConversionReport?.summary ??
+              'Converted presentation slides to PDF';
           break;
 
         case 'merge-pdf':

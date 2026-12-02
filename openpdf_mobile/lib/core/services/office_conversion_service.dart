@@ -7,12 +7,131 @@ import 'package:archive/archive.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'file_service.dart';
 import 'history_service.dart';
+import 'web_conversion_bridge.dart';
 
-/// PDF WITH LOVE - Genuine OpenXML (.docx, .xlsx, .pptx) & High-Fidelity Office Conversion Engine
-/// 100% Pure Dart zero-dependency ZIP, XML & Vector PDF architecture.
+class ConversionReport {
+  final String engineUsed;
+  final String integrityNotice;
+  final String limitations;
+  final bool isFallback;
+
+  const ConversionReport({
+    required this.engineUsed,
+    required this.integrityNotice,
+    this.limitations = '',
+    this.isFallback = false,
+  });
+
+  String get summary =>
+      'Engine: $engineUsed${isFallback ? " (fallback)" : ""}. $integrityNotice';
+}
+
+/// PDF WITH LOVE - Unified Document Conversion Service
+/// Tier 1: FastAPI / LibreOffice Headless backend (when configured & reachable)
+/// Tier 2: Shared `conversion-engine.js` via `WebConversionBridge` (exact parity with website)
 class OfficeConversionService {
   OfficeConversionService._();
   static final OfficeConversionService instance = OfficeConversionService._();
+
+  static const String defaultIntegrityNotice =
+      'Converted files are reconstructed editable copies, not authenticated originals. '
+      'Original PDF digital-signature validity is not preserved.';
+
+  /// Optional FastAPI Docker backend URL (e.g. https://converter.example.com).
+  String backendBaseUrl = '';
+
+  ConversionReport? lastConversionReport;
+
+  Future<File> _runUnifiedConversion({
+    required String direction,
+    required File inputFile,
+    required String outputFileName,
+    Map<String, dynamic> options = const {},
+    Future<File> Function()? fallbackRunner,
+  }) async {
+    // Tier 1: Backend FastAPI + LibreOffice Headless (if configured)
+    if (backendBaseUrl.trim().isNotEmpty) {
+      try {
+        final backendFile = await _tryBackendConvert(
+          direction: direction,
+          inputFile: inputFile,
+          outputFileName: outputFileName,
+        );
+        if (backendFile != null) return backendFile;
+      } catch (_) {
+        // Proceed to shared on-device JS engine
+      }
+    }
+
+    // Tier 2: Shared JavaScript `conversion-engine.js` via headless WebView
+    try {
+      final shared = await WebConversionBridge.instance.convert(
+        direction: direction,
+        inputFile: inputFile,
+        outputFileName: outputFileName,
+        options: options,
+      );
+      lastConversionReport = ConversionReport(
+        engineUsed: shared.engine,
+        integrityNotice: shared.integrityNotice,
+      );
+      return shared.file;
+    } catch (e) {
+      if (fallbackRunner != null && e.toString().contains('UnimplementedError')) {
+        final f = await fallbackRunner();
+        lastConversionReport = const ConversionReport(
+          engineUsed: 'dart-plain-fallback',
+          integrityNotice: defaultIntegrityNotice,
+          limitations: 'Plain-text Dart fallback used (WebView unavailable).',
+          isFallback: true,
+        );
+        return f;
+      }
+      rethrow;
+    }
+  }
+
+  Future<File?> _tryBackendConvert({
+    required String direction,
+    required File inputFile,
+    required String outputFileName,
+  }) async {
+    final base = backendBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (base.isEmpty) return null;
+    final uri = Uri.parse('$base/api/convert/$direction');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final req = await client.postUrl(uri);
+      final boundary = '----OpenPdfBoundary${DateTime.now().millisecondsSinceEpoch}';
+      req.headers.set(HttpHeaders.contentTypeHeader, 'multipart/form-data; boundary=$boundary');
+      final fileName = inputFile.path.split(Platform.isWindows ? r'\' : '/').last;
+      final fileBytes = await inputFile.readAsBytes();
+      final headerBytes = utf8.encode(
+        '--$boundary\r\nContent-Disposition: form-data; name="file"; filename="$fileName"\r\nContent-Type: application/octet-stream\r\n\r\n',
+      );
+      final footerBytes = utf8.encode('\r\n--$boundary--\r\n');
+      req.add(headerBytes);
+      req.add(fileBytes);
+      req.add(footerBytes);
+
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      if (res.statusCode != 200) return null;
+      final outBytes = await res.fold<List<int>>([], (acc, chunk) => acc..addAll(chunk));
+      if (outBytes.isEmpty) return null;
+
+      final outPath = await FileService.instance.getTempFilePath(outputFileName);
+      final outFile = File(outPath);
+      await outFile.writeAsBytes(outBytes, flush: true);
+
+      lastConversionReport = ConversionReport(
+        engineUsed: res.headers.value('x-conversion-engine') ?? 'fastapi-backend',
+        integrityNotice: res.headers.value('x-integrity-notice') ?? defaultIntegrityNotice,
+      );
+      return outFile;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   // Slide size presets in EMUs (English Metric Units: 1 inch = 914,400 EMUs)
   static const Map<String, Map<String, int>> slideDimensions = {
@@ -65,6 +184,18 @@ class OfficeConversionService {
   // 1. PDF TO WORD (.docx)
   // ===========================================================================
   Future<File> pdfToWordDocx({
+    required File pdfFile,
+    String outputFileName = 'document.docx',
+  }) async {
+    return _runUnifiedConversion(
+      direction: 'pdf-to-word',
+      inputFile: pdfFile,
+      outputFileName: outputFileName,
+      fallbackRunner: () => _legacyPdfToWordDocx(pdfFile: pdfFile, outputFileName: outputFileName),
+    );
+  }
+
+  Future<File> _legacyPdfToWordDocx({
     required File pdfFile,
     String outputFileName = 'document.docx',
   }) async {
@@ -150,6 +281,18 @@ class OfficeConversionService {
   // 2. WORD TO PDF (.docx -> PDF)
   // ===========================================================================
   Future<File> wordToPdf({
+    required File wordFile,
+    String outputFileName = 'converted_from_word.pdf',
+  }) async {
+    return _runUnifiedConversion(
+      direction: 'word-to-pdf',
+      inputFile: wordFile,
+      outputFileName: outputFileName,
+      fallbackRunner: () => _legacyWordToPdf(wordFile: wordFile, outputFileName: outputFileName),
+    );
+  }
+
+  Future<File> _legacyWordToPdf({
     required File wordFile,
     String outputFileName = 'converted_from_word.pdf',
   }) async {
@@ -252,6 +395,18 @@ class OfficeConversionService {
     required File pdfFile,
     String outputFileName = 'spreadsheet.xlsx',
   }) async {
+    return _runUnifiedConversion(
+      direction: 'pdf-to-excel',
+      inputFile: pdfFile,
+      outputFileName: outputFileName,
+      fallbackRunner: () => _legacyPdfToExcelXlsx(pdfFile: pdfFile, outputFileName: outputFileName),
+    );
+  }
+
+  Future<File> _legacyPdfToExcelXlsx({
+    required File pdfFile,
+    String outputFileName = 'spreadsheet.xlsx',
+  }) async {
     final pdfBytes = await pdfFile.readAsBytes();
     if (pdfBytes.isEmpty) throw Exception('Input PDF file is empty');
 
@@ -348,6 +503,18 @@ class OfficeConversionService {
   // 4. EXCEL TO PDF (.xlsx/.csv -> PDF)
   // ===========================================================================
   Future<File> excelToPdf({
+    required File excelFile,
+    String outputFileName = 'converted_spreadsheet.pdf',
+  }) async {
+    return _runUnifiedConversion(
+      direction: 'excel-to-pdf',
+      inputFile: excelFile,
+      outputFileName: outputFileName,
+      fallbackRunner: () => _legacyExcelToPdf(excelFile: excelFile, outputFileName: outputFileName),
+    );
+  }
+
+  Future<File> _legacyExcelToPdf({
     required File excelFile,
     String outputFileName = 'converted_spreadsheet.pdf',
   }) async {
@@ -481,6 +648,35 @@ class OfficeConversionService {
     String customUnit = 'in',
     String outputFileName = 'presentation.pptx',
   }) async {
+    return _runUnifiedConversion(
+      direction: 'pdf-to-pptx',
+      inputFile: pdfFile,
+      outputFileName: outputFileName,
+      options: {
+        'slidePreset': slidePreset,
+        if (customWidth != null) 'customWidth': customWidth,
+        if (customHeight != null) 'customHeight': customHeight,
+        'customUnit': customUnit,
+      },
+      fallbackRunner: () => _legacyPdfToPptx(
+        pdfFile: pdfFile,
+        slidePreset: slidePreset,
+        customWidth: customWidth,
+        customHeight: customHeight,
+        customUnit: customUnit,
+        outputFileName: outputFileName,
+      ),
+    );
+  }
+
+  Future<File> _legacyPdfToPptx({
+    required File pdfFile,
+    String slidePreset = '16:9',
+    double? customWidth,
+    double? customHeight,
+    String customUnit = 'in',
+    String outputFileName = 'presentation.pptx',
+  }) async {
     final pdfBytes = await pdfFile.readAsBytes();
     if (pdfBytes.isEmpty) throw Exception('Input PDF file is empty');
 
@@ -602,6 +798,18 @@ class OfficeConversionService {
   // 6. POWERPOINT TO PDF (.pptx -> PDF)
   // ===========================================================================
   Future<File> pptxToPdf({
+    required File pptxFile,
+    String outputFileName = 'converted_presentation.pdf',
+  }) async {
+    return _runUnifiedConversion(
+      direction: 'pptx-to-pdf',
+      inputFile: pptxFile,
+      outputFileName: outputFileName,
+      fallbackRunner: () => _legacyPptxToPdf(pptxFile: pptxFile, outputFileName: outputFileName),
+    );
+  }
+
+  Future<File> _legacyPptxToPdf({
     required File pptxFile,
     String outputFileName = 'converted_presentation.pdf',
   }) async {

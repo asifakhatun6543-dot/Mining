@@ -4,6 +4,7 @@
  * Powered by PDF.js, PDF-Lib, Canvas & Zero-Dependency Pure-JS ZIP/OOXML
  */
 
+import { getApiUrl } from "./state.js?v=5.3";
 import {
   convertPdfToDocx,
   convertDocxToPdf,
@@ -13,6 +14,35 @@ import {
   convertPptxToPdf,
   validateConvertedOutput
 } from "./conversion-engine.js?v=5.3";
+
+const CONVERSION_INTEGRITY_NOTICE =
+  "Converted files are reconstructed editable copies, not authenticated originals. " +
+  "Original digital-signature validity is not preserved.";
+
+async function tryBackendConversion(direction, file) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch(getApiUrl(`/api/convert/${direction}`), {
+      method: "POST",
+      body: formData,
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) return null;
+    return {
+      blob,
+      engine: res.headers.get("X-Conversion-Engine") || "fastapi-backend",
+      integrityNotice: res.headers.get("X-Integrity-Notice") || CONVERSION_INTEGRITY_NOTICE
+    };
+  } catch (_) {
+    return null;
+  }
+}
 
 // Ensure PDF.js worker is always configured even before editor loads
 if (typeof window !== "undefined" && window.pdfjsLib && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {

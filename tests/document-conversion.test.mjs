@@ -203,6 +203,20 @@ async function runConversionTests() {
   assert.ok(editorSrc.includes("async applyEdit()"), "applyEdit must be async and await commit before closing");
   assert.ok(editorSrc.includes("mt-error-banner"), "Inline error banner must keep toolbar open on commit failure");
 
+  // 8. Verify unified backend + Android + Website conversion architecture & integrity disclosures
+  const backendMain = fs.readFileSync(path.join(ROOT, "backend/app/main.py"), "utf8");
+  const backendConverter = fs.readFileSync(path.join(ROOT, "backend/app/converter.py"), "utf8");
+  const androidOffice = fs.readFileSync(path.join(ROOT, "openpdf_mobile/lib/core/services/office_conversion_service.dart"), "utf8");
+  const convertHtml = fs.readFileSync(path.join(ROOT, "openpdf_mobile/assets/web/convert.html"), "utf8");
+  for (const ep of ["pdf-to-word", "word-to-pdf", "pdf-to-excel", "excel-to-pdf", "pdf-to-pptx", "pptx-to-pdf"]) {
+    assert.ok(backendMain.includes(`/api/convert/${ep}`), `Missing FastAPI endpoint /api/convert/${ep}`);
+    assert.ok(androidOffice.includes(`direction: '${ep}'`), `Missing Android unified route for ${ep}`);
+    assert.ok(convertHtml.includes(`"${ep}"`), `Missing convert.html route for ${ep}`);
+  }
+  assert.ok(backendConverter.includes("libreoffice-headless"), "Backend must support LibreOffice Headless Office->PDF rendering");
+  assert.ok(backendConverter.includes("not authenticated originals"), "Backend must include digital signature/non-originality disclosure");
+  assert.ok(androidOffice.includes("WebConversionBridge"), "Android OfficeConversionService must route through WebConversionBridge");
+
   console.log("\nALL 6/6 DOCUMENT CONVERSION + RESIZABLE EDITOR TESTS PASSED.");
 }
 

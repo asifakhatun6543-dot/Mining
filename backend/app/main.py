@@ -3,7 +3,7 @@ import shutil
 import tempfile
 import uuid
 import fitz
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -26,6 +26,7 @@ from .ocr_engine import OCREngine
 from .scanned_editor import ScannedDocumentEditor
 from .pdf_exporter import PDFExporter
 from .validation import PDFValidator
+from .converter import DocumentConversionService, ConversionError
 
 app = FastAPI(
     title="OpenPDF Studio API",
@@ -251,6 +252,151 @@ def validate_pdf(doc_id: str = Form(...)):
     doc.close()
     result = PDFValidator.validate_document(path, expected_page_count=count)
     return result
+
+# ==============================================================================
+# Unified Document Conversion Endpoints (All 6 Directions)
+# ==============================================================================
+CONVERSION_JOBS: Dict[str, Dict[str, Any]] = {}
+MAX_CONVERSION_BYTES = 50 * 1024 * 1024
+
+def _cleanup_job_dir(job_dir: str, job_id: str) -> None:
+    shutil.rmtree(job_dir, ignore_errors=True)
+    if job_id in CONVERSION_JOBS and CONVERSION_JOBS[job_id].get("status") != "cancelled":
+        CONVERSION_JOBS[job_id]["cleaned_up"] = True
+
+@app.get("/api/convert/capabilities")
+def get_conversion_capabilities():
+    return DocumentConversionService.get_capabilities()
+
+@app.get("/api/convert/jobs/{job_id}")
+def get_conversion_job(job_id: str):
+    job = CONVERSION_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Conversion job not found.")
+    return job
+
+@app.delete("/api/convert/jobs/{job_id}")
+def cancel_conversion_job(job_id: str):
+    job = CONVERSION_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Conversion job not found.")
+    job["cancelled"] = True
+    job["status"] = "cancelled"
+    return {"job_id": job_id, "status": "cancelled"}
+
+async def _run_conversion_endpoint(
+    direction: str,
+    file: UploadFile,
+    background_tasks: BackgroundTasks,
+    expected_input_exts: Tuple[str, ...],
+    output_ext: str,
+    media_type: str,
+    runner,
+):
+    job_id = str(uuid.uuid4())
+    job_dir = os.path.join(TEMP_STORAGE_DIR, f"conv_{job_id}")
+    os.makedirs(job_dir, exist_ok=True)
+    CONVERSION_JOBS[job_id] = {
+        "job_id": job_id,
+        "direction": direction,
+        "status": "running",
+        "progress": 10,
+        "cancelled": False,
+    }
+
+    safe_name = os.path.basename(file.filename or f"input{expected_input_exts[0]}")
+    ext = os.path.splitext(safe_name)[1].lower()
+    if ext not in expected_input_exts:
+        _cleanup_job_dir(job_dir, job_id)
+        raise HTTPException(status_code=400, detail=f"Invalid file type '{ext}'. Expected {', '.join(expected_input_exts)}.")
+
+    raw_bytes = await file.read()
+    if not raw_bytes or len(raw_bytes) > MAX_CONVERSION_BYTES:
+        _cleanup_job_dir(job_dir, job_id)
+        raise HTTPException(status_code=400, detail="Uploaded file is empty or exceeds 50 MB limit.")
+
+    if expected_input_exts == (".pdf",) and not raw_bytes.startswith(b"%PDF-"):
+        _cleanup_job_dir(job_dir, job_id)
+        raise HTTPException(status_code=400, detail="Invalid PDF header.")
+
+    in_path = os.path.join(job_dir, safe_name)
+    with open(in_path, "wb") as f:
+        f.write(raw_bytes)
+
+    try:
+        if CONVERSION_JOBS[job_id].get("cancelled"):
+            raise ConversionError("Conversion cancelled by user.", status_code=499)
+        CONVERSION_JOBS[job_id]["progress"] = 45
+        out_path, meta = runner(in_path, job_dir)
+        if CONVERSION_JOBS[job_id].get("cancelled"):
+            raise ConversionError("Conversion cancelled by user.", status_code=499)
+        CONVERSION_JOBS[job_id].update({"status": "completed", "progress": 100, "meta": meta})
+        out_filename = os.path.splitext(safe_name)[0] + output_ext
+        background_tasks.add_task(_cleanup_job_dir, job_dir, job_id)
+        return FileResponse(
+            out_path,
+            media_type=media_type,
+            filename=out_filename,
+            headers={
+                "X-Conversion-Job-Id": job_id,
+                "X-Conversion-Engine": str(meta.get("engine", "backend")),
+                "X-Has-Digital-Signature": str(bool(meta.get("has_digital_signature", False))).lower(),
+                "X-Integrity-Notice": str(meta.get("integrity_notice", "")),
+            },
+        )
+    except ConversionError as ce:
+        CONVERSION_JOBS[job_id].update({"status": "failed", "error": ce.message})
+        _cleanup_job_dir(job_dir, job_id)
+        raise HTTPException(status_code=ce.status_code, detail=ce.message)
+    except Exception as exc:
+        CONVERSION_JOBS[job_id].update({"status": "failed", "error": str(exc)})
+        _cleanup_job_dir(job_dir, job_id)
+        raise HTTPException(status_code=500, detail=f"Conversion failed: {exc}")
+
+@app.post("/api/convert/pdf-to-word")
+async def convert_pdf_to_word(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "pdf-to-word", file, background_tasks, (".pdf",), ".docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        DocumentConversionService.pdf_to_word,
+    )
+
+@app.post("/api/convert/word-to-pdf")
+async def convert_word_to_pdf(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "word-to-pdf", file, background_tasks, (".docx", ".doc"), ".pdf",
+        "application/pdf", DocumentConversionService.office_to_pdf,
+    )
+
+@app.post("/api/convert/pdf-to-excel")
+async def convert_pdf_to_excel(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "pdf-to-excel", file, background_tasks, (".pdf",), ".xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        DocumentConversionService.pdf_to_excel,
+    )
+
+@app.post("/api/convert/excel-to-pdf")
+async def convert_excel_to_pdf(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "excel-to-pdf", file, background_tasks, (".xlsx", ".xls", ".csv"), ".pdf",
+        "application/pdf", DocumentConversionService.office_to_pdf,
+    )
+
+@app.post("/api/convert/pdf-to-pptx")
+async def convert_pdf_to_pptx(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "pdf-to-pptx", file, background_tasks, (".pdf",), ".pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        DocumentConversionService.pdf_to_pptx,
+    )
+
+@app.post("/api/convert/pptx-to-pdf")
+async def convert_pptx_to_pdf(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    return await _run_conversion_endpoint(
+        "pptx-to-pdf", file, background_tasks, (".pptx", ".ppt"), ".pdf",
+        "application/pdf", DocumentConversionService.office_to_pdf,
+    )
 
 # Dynamically resolve workspace root for local, Docker, and Vercel serverless deployments
 def resolve_workspace_root() -> str:

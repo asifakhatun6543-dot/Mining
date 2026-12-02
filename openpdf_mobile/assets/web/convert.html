@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>OpenPDF Shared Conversion Runner</title>
+  <script src="./vendor/pdfjs/pdf.js"></script>
+  <script src="./vendor/pdf-lib/pdf-lib.min.js"></script>
+</head>
+<body>
+  <script type="module">
+    import {
+      convertPdfToDocx,
+      convertDocxToPdf,
+      convertPdfToXlsx,
+      convertExcelToPdf,
+      convertPdfToPptx,
+      convertPptxToPdf,
+      validateConvertedOutput
+    } from "./js/conversion-engine.js?v=5.3";
+
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.js";
+    }
+
+    const INTEGRITY_DISCLOSURE =
+      "Converted files are reconstructed editable copies, not authenticated originals. " +
+      "Original digital-signature validity is not preserved.";
+
+    function postBridge(payload) {
+      if (window.FlutterBridge && typeof window.FlutterBridge.postMessage === "function") {
+        window.FlutterBridge.postMessage(JSON.stringify(payload));
+      }
+    }
+
+    window.runConversionJob = async function (direction, inputFileName, outputFileName, options = {}) {
+      try {
+        const res = await fetch("/api/document", { cache: "no-store" });
+        if (!res.ok) throw new Error(`Failed to fetch input file (${res.status})`);
+        const arrayBuffer = await res.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+
+        let result = null;
+        let expectedKind = "pdf";
+
+        if (direction === "pdf-to-word") {
+          const pdfJsDoc = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+          result = await convertPdfToDocx(pdfJsDoc, window.pdfjsLib, options);
+          expectedKind = "docx";
+        } else if (direction === "word-to-pdf") {
+          result = await convertDocxToPdf(arrayBuffer, inputFileName, window.PDFLib, options);
+          expectedKind = "pdf";
+        } else if (direction === "pdf-to-excel") {
+          const pdfJsDoc = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+          result = await convertPdfToXlsx(pdfJsDoc, window.pdfjsLib, options);
+          expectedKind = "xlsx";
+        } else if (direction === "excel-to-pdf") {
+          result = await convertExcelToPdf(arrayBuffer, inputFileName, window.PDFLib, options);
+          expectedKind = "pdf";
+        } else if (direction === "pdf-to-pptx") {
+          const pdfJsDoc = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+          result = await convertPdfToPptx(pdfJsDoc, window.pdfjsLib, options);
+          expectedKind = "pptx";
+        } else if (direction === "pptx-to-pdf") {
+          result = await convertPptxToPdf(arrayBuffer, window.PDFLib, options);
+          expectedKind = "pdf";
+        } else {
+          throw new Error(`Unsupported conversion direction: ${direction}`);
+        }
+
+        const outBlob = result?.blob;
+        if (!outBlob) throw new Error("Conversion produced empty output blob.");
+        const valid = await validateConvertedOutput(outBlob, expectedKind);
+        if (!valid) throw new Error(`Output validation failed for ${expectedKind}.`);
+
+        const saveRes = await fetch(`/api/save?filename=${encodeURIComponent(outputFileName)}`, {
+          method: "POST",
+          body: await outBlob.arrayBuffer()
+        });
+        if (!saveRes.ok) throw new Error(`Failed to deliver converted bytes (${saveRes.status})`);
+
+        postBridge({
+          type: "conversionDone",
+          direction,
+          filename: outputFileName,
+          engine: "shared-js-conversion-engine",
+          integrityNotice: INTEGRITY_DISCLOSURE,
+          pageCount: result?.pageCount || result?.slideCount || null
+        });
+      } catch (err) {
+        postBridge({
+          type: "conversionError",
+          direction,
+          error: err?.message || String(err)
+        });
+      }
+    };
+
+    postBridge({ type: "converterReady" });
+  </script>
+</body>
+</html>

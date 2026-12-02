@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpdf_studio/core/services/office_conversion_service.dart';
 
 void main() {
   group('Office Conversion & OpenXML Architecture Tests', () {
@@ -57,6 +58,15 @@ void main() {
       expect(file, isNotNull);
       final content = utf8.decode(file!.content as List<int>);
       expect(content.contains('Revenue'), true);
+    });
+
+    test('ConversionReport surfaces engine and digital signature non-preservation notice', () {
+      const report = ConversionReport(
+        engineUsed: 'shared-js-conversion-engine',
+        integrityNotice: OfficeConversionService.defaultIntegrityNotice,
+      );
+      expect(report.summary.contains('shared-js-conversion-engine'), true);
+      expect(report.summary.contains('not authenticated originals'), true);
     });
   });
 }
