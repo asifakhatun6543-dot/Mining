@@ -22,17 +22,21 @@ class TextSpan(BaseModel):
     color: int
     flags: int
     origin: Optional[List[float]] = None
+    baseline_y: Optional[float] = None
+    selection_type: Optional[str] = "compact-block"
 
 class TextLine(BaseModel):
     bbox: List[float]
     spans: List[TextSpan]
     text: str
+    baseline_y: Optional[float] = None
 
 class TextBlock(BaseModel):
     bbox: List[float]
     lines: List[TextLine]
     text: str
     type: int  # 0 for text, 1 for image
+    selection_type: Optional[str] = "compact-block"
 
 class PageAnalysis(BaseModel):
     page_number: int

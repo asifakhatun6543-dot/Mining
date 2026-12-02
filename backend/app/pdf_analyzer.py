@@ -9,6 +9,76 @@ class PDFAnalyzer:
     """Analyzes PDF documents to inspect structure, text spans, fonts, and classification."""
 
     @staticmethod
+    def classify_selection_type(bbox: List[float], line_count: int, avg_font_size: float) -> str:
+        """Automatically classifies an editable text object as 'compact-block' or 'vertical-rect'."""
+        raw_w = max(1.0, float(bbox[2]) - float(bbox[0]))
+        raw_h = max(1.0, float(bbox[3]) - float(bbox[1]))
+        f_size = max(6.0, float(avg_font_size or 12.0))
+        if line_count > 1 or raw_h >= f_size * 1.85 or (raw_h / raw_w >= 0.95 and raw_h >= 22.0):
+            return "vertical-rect"
+        return "compact-block"
+
+    @staticmethod
+    def group_text_lines_intelligently(lines: List[TextLine]) -> List[TextBlock]:
+        """Groups extracted lines into paragraph/column blocks by distance, alignment, and line spacing."""
+        if not lines:
+            return []
+
+        sorted_lines = sorted(lines, key=lambda ln: (round(ln.bbox[1], 1), round(ln.bbox[0], 1)))
+        groups: List[List[TextLine]] = []
+
+        for ln in sorted_lines:
+            ln_size = max([sp.size for sp in ln.spans] or [12.0])
+            placed = False
+            for grp in reversed(groups):
+                prev = grp[-1]
+                prev_size = max([sp.size for sp in prev.spans] or [12.0])
+                ref_size = max(ln_size, prev_size)
+
+                v_gap = ln.bbox[1] - prev.bbox[3]
+                if v_gap > max(6.0, ref_size * 1.35) or v_gap < -ref_size * 0.55:
+                    continue
+                if abs(ln_size - prev_size) > max(3.0, prev_size * 0.35):
+                    continue
+
+                # Require horizontal overlap so separate table columns are not merged
+                if min(prev.bbox[2], ln.bbox[2]) <= max(prev.bbox[0], ln.bbox[0]):
+                    continue
+
+                prev_cx = (prev.bbox[0] + prev.bbox[2]) * 0.5
+                ln_cx = (ln.bbox[0] + ln.bbox[2]) * 0.5
+                align_tol = max(14.0, ref_size * 1.2)
+                aligned = (
+                    abs(ln.bbox[0] - prev.bbox[0]) <= align_tol
+                    or abs(ln_cx - prev_cx) <= align_tol
+                    or abs(ln.bbox[2] - prev.bbox[2]) <= align_tol
+                )
+                if aligned:
+                    grp.append(ln)
+                    placed = True
+                    break
+            if not placed:
+                groups.append([ln])
+
+        blocks: List[TextBlock] = []
+        for grp in groups:
+            x0 = round(min(ln.bbox[0] for ln in grp), 2)
+            y0 = round(min(ln.bbox[1] for ln in grp), 2)
+            x1 = round(max(ln.bbox[2] for ln in grp), 2)
+            y1 = round(max(ln.bbox[3] for ln in grp), 2)
+            bbox = [x0, y0, x1, y1]
+            avg_size = sum(sp.size for ln in grp for sp in ln.spans) / max(1, sum(len(ln.spans) for ln in grp))
+            sel_type = PDFAnalyzer.classify_selection_type(bbox, len(grp), avg_size)
+            blocks.append(TextBlock(
+                bbox=bbox,
+                lines=grp,
+                text="\n".join(ln.text for ln in grp),
+                type=0,
+                selection_type=sel_type
+            ))
+        return blocks
+
+    @staticmethod
     def analyze_document(file_path: str, original_filename: str) -> Tuple[DocumentInfo, List[PageAnalysis]]:
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PDF file not found at: {file_path}")
@@ -70,6 +140,7 @@ class PDFAnalyzer:
                 pass
 
             blocks: List[TextBlock] = []
+            extracted_lines: List[TextLine] = []
             page_fonts = set()
             page_word_count = 0
 
@@ -132,6 +203,7 @@ class PDFAnalyzer:
                             words_in_span = len(span_text.split())
                             page_word_count += words_in_span
 
+                            s_sel_type = PDFAnalyzer.classify_selection_type(s_bbox, 1, s_size)
                             l_spans.append(TextSpan(
                                 text=span_text,
                                 bbox=s_bbox,
@@ -139,27 +211,34 @@ class PDFAnalyzer:
                                 size=s_size,
                                 color=s_color,
                                 flags=s_flags,
-                                origin=s_origin
+                                origin=s_origin,
+                                baseline_y=s_origin[1],
+                                selection_type=s_sel_type
                             ))
                             l_text_parts.append(span_text)
 
                         line_text = " ".join(l_text_parts)
                         if l_spans:
-                            b_lines.append(TextLine(
+                            line_obj = TextLine(
                                 bbox=l_bbox,
                                 spans=l_spans,
-                                text=line_text
-                            ))
+                                text=line_text,
+                                baseline_y=l_spans[0].baseline_y
+                            )
+                            b_lines.append(line_obj)
+                            extracted_lines.append(line_obj)
                             b_text_parts.append(line_text)
 
-                block_text = "\n".join(b_text_parts)
-                if b_lines or b_type == 1:
+                if b_type == 1:
                     blocks.append(TextBlock(
                         bbox=b_bbox,
-                        lines=b_lines,
-                        text=block_text,
-                        type=b_type
+                        lines=[],
+                        text="",
+                        type=1,
+                        selection_type="compact-block"
                     ))
+
+            blocks = PDFAnalyzer.group_text_lines_intelligently(extracted_lines) + blocks
 
             total_word_count += page_word_count
             has_text = page_word_count > 0
