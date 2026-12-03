@@ -35,6 +35,9 @@ export class PDFRenderer {
   async renderPageWithSuppressedEdits(pageIndex) {
     if (!State.rawFileBytes || !window.PDFLib || !window.pdfjsLib) return false;
     const pageEdits = (State.pendingTextEdits || []).filter(e => e.page_number === pageIndex);
+    if (State.activeSuppressEdit && State.activeSuppressEdit.page_number === pageIndex) {
+      pageEdits.push(State.activeSuppressEdit);
+    }
     if (pageEdits.length === 0) {
       this.suppressedKeysByPage.delete(pageIndex);
       await this.renderPage(pageIndex);
@@ -334,7 +337,8 @@ export class PDFRenderer {
     }
 
     // Keep modified PDF preview synced on zoom / re-render
-    if ((State.pendingTextEdits || []).some(e => e.page_number === pageIndex) && window.PDFLib) {
+    const hasSuppress = !!(State.activeSuppressEdit && State.activeSuppressEdit.page_number === pageIndex);
+    if (((State.pendingTextEdits || []).some(e => e.page_number === pageIndex) || hasSuppress) && window.PDFLib) {
       await this.renderPageWithSuppressedEdits(pageIndex);
     }
 

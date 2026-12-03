@@ -1333,7 +1333,16 @@ export class InlineTextEditor {
     });
 
     State.subscribe("documentReset", () => {
+      const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
       this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
     });
 
     State.subscribe("pageRendered", ({ pageIndex }) => {
@@ -1713,7 +1722,7 @@ export class InlineTextEditor {
     editableDiv.style.margin = "0";
     editableDiv.style.outline = "none";
     editableDiv.style.border = "none";
-    editableDiv.style.background = isTouch ? "transparent" : "rgba(255, 255, 255, 0.94)";
+    editableDiv.style.background = "transparent";
     editableDiv.style.lineHeight = "1";
     editableDiv.style.webkitFontSmoothing = "antialiased";
     editableDiv.style.textRendering = "optimizeLegibility";
@@ -1905,6 +1914,10 @@ export class InlineTextEditor {
     box.addEventListener("mousedown", (e) => e.stopPropagation());
     box.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
 
+    editableDiv.addEventListener("focus", () => {
+      this._suppressActiveSpanOnCanvas();
+    });
+
     editableDiv.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -1921,6 +1934,42 @@ export class InlineTextEditor {
     document.getElementById("center-workspace")?.addEventListener("scroll", onScrollReposition, { passive: true });
   }
 
+  async _suppressActiveSpanOnCanvas() {
+    if (!this.currentSpanData || !this.activeBoxEl || this._isSuppressingCanvas) return;
+    const { pageIndex, span } = this.currentSpanData;
+    const editableDiv = this.activeBoxEl.querySelector(".inplace-text-editable");
+    const renderer = window.app?.renderer;
+    if (!renderer || typeof renderer.renderPageWithSuppressedEdits !== "function") return;
+    if (
+      State.activeSuppressEdit &&
+      State.activeSuppressEdit.page_number === pageIndex &&
+      Math.abs(State.activeSuppressEdit.bbox[0] - span.bbox[0]) < 1 &&
+      Math.abs(State.activeSuppressEdit.bbox[1] - span.bbox[1]) < 1
+    ) {
+      return;
+    }
+    this._isSuppressingCanvas = true;
+    try {
+      State.activeSuppressEdit = {
+        page_number: pageIndex,
+        original_text: span.original_text || span.text,
+        replacement_text: "",
+        bbox: [...span.bbox],
+        baseline_y: span.baselineY,
+        forceSuppress: true
+      };
+      await renderer.renderPageWithSuppressedEdits(pageIndex);
+      const suppressed = renderer.isSpanSuppressedOnCanvas(pageIndex, span.bbox);
+      if (editableDiv) {
+        editableDiv.style.background = suppressed ? "transparent" : "rgba(255, 255, 255, 0.94)";
+      }
+    } catch (_) {
+      if (editableDiv) editableDiv.style.background = "rgba(255, 255, 255, 0.94)";
+    } finally {
+      this._isSuppressingCanvas = false;
+    }
+  }
+
   _enterInlineTypingMode() {
     if (!this.activeBoxEl) return;
     const editableDiv = this.activeBoxEl.querySelector(".inplace-text-editable");
@@ -1928,10 +1977,11 @@ export class InlineTextEditor {
     editableDiv.contentEditable = "true";
     this._hasTypedInBox = true;
     editableDiv.style.color = this.currentColorHex;
-    editableDiv.style.background = "rgba(255, 255, 255, 0.94)";
+    editableDiv.style.background = "transparent";
     if (this.activeBoxEl) {
       this.activeBoxEl.style.background = "transparent";
     }
+    this._suppressActiveSpanOnCanvas();
     editableDiv.style.cursor = "text";
     editableDiv.style.userSelect = "text";
     const okLabel = this.miniToolbarEl?.querySelector("#mt-ok-label");
@@ -2081,7 +2131,16 @@ export class InlineTextEditor {
             });
           }
         }
-        this.hide();
+        const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
         if (anyChanged) {
           this.reRenderPageEdits(pageIndex);
           const renderer = window.app?.renderer;
@@ -2245,7 +2304,16 @@ export class InlineTextEditor {
               if (rOk) this.reRenderPageEdits(pageIndex);
               else renderer.renderPage(pageIndex);
             });
-            this.hide();
+            const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
           },
           redo: () => {
             State.addTextEdit(editItem);
@@ -2261,16 +2329,43 @@ export class InlineTextEditor {
             renderer.renderPageWithSuppressedEdits(pageIndex).then((rOk) => {
               if (rOk) this.reRenderPageEdits(pageIndex);
             });
-            this.hide();
+            const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
           }
         });
 
         this.reRenderPageEdits(pageIndex);
-        this.hide();
+        const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
         return true;
       } else {
         this._renderVisualTextReplacement(pageIndex, span, replacementText, span._origHighlightEl, editItem);
-        this.hide();
+        const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
         return true;
       }
     } finally {
@@ -2347,7 +2442,16 @@ export class InlineTextEditor {
             renderer.renderPageWithSuppressedEdits(pageIndex).then((rOk) => {
               if (rOk) this.reRenderPageEdits(pageIndex);
             });
-            this.hide();
+            const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
           },
           redo: () => {
             State.addTextEdit(deleteItem);
@@ -2355,7 +2459,16 @@ export class InlineTextEditor {
             renderer.renderPageWithSuppressedEdits(pageIndex).then((rOk) => {
               if (rOk) this.reRenderPageEdits(pageIndex);
             });
-            this.hide();
+            const hadSuppress = !!State.activeSuppressEdit;
+      const suppressPage = State.activeSuppressEdit?.page_number;
+      State.activeSuppressEdit = null;
+      this.hide();
+      if (hadSuppress && suppressPage !== undefined) {
+        const renderer = window.app?.renderer;
+        if (renderer && typeof renderer.renderPageWithSuppressedEdits === "function") {
+          renderer.renderPageWithSuppressedEdits(suppressPage);
+        }
+      }
           }
         });
 
