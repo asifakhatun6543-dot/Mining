@@ -1311,9 +1311,8 @@ export class InlineTextEditor {
     editableDiv.style.fontWeight = this.isBold ? "bold" : "normal";
     editableDiv.style.fontStyle = this.isItalic ? "italic" : "normal";
     editableDiv.style.textDecoration = this.isUnderline ? "underline" : "none";
-    editableDiv.style.color = (editableDiv.contentEditable !== "true" && !this.userChangedStyle && (editableDiv.innerText || "").trim() === (this.currentSpanData?.span?.text || "").trim())
-      ? "transparent"
-      : this.currentColorHex;
+    const isSelectPreview = editableDiv.contentEditable !== "true" && !this.userChangedStyle && !this._hasTypedInBox;
+    editableDiv.style.color = isSelectPreview ? "transparent" : this.currentColorHex;
     editableDiv.style.textAlign = this.currentAlignment;
     editableDiv.style.letterSpacing = this.currentLetterSpacing ? `${this.currentLetterSpacing * scale}px` : "normal";
   }
@@ -1649,41 +1648,29 @@ export class InlineTextEditor {
       originalHighlightEl.style.visibility = "hidden";
     }
 
+    this._hasTypedInBox = false;
     const scale = State.zoomScale;
     const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
     const initBbox = (!preservedRect && Array.isArray(span._groupBbox) && span._groupBbox.length >= 4)
       ? span._groupBbox
       : span.bbox;
-    const minPdfW = 135 / Math.max(0.25, scale);
-    const minPdfH = 73 / Math.max(0.25, scale);
-    const rawX0 = preservedRect ? preservedRect.x0 : initBbox[0];
-    const rawY0 = preservedRect ? preservedRect.y0 : initBbox[1];
-    const rawX1 = preservedRect ? preservedRect.x1 : Math.min(pageDim.width, Math.max(initBbox[2], rawX0 + minPdfW));
-    const rawY1 = preservedRect ? preservedRect.y1 : Math.min(pageDim.height, Math.max(initBbox[3], rawY0 + minPdfH));
     const baseRect = preservedRect || {
-      x0: rawX0,
-      y0: rawY0,
-      x1: rawX1,
-      y1: rawY1,
+      x0: initBbox[0],
+      y0: initBbox[1],
+      x1: initBbox[2],
+      y1: initBbox[3],
       hasCustomWidth: false,
       hasCustomHeight: false,
       moved: false
     };
     const { x0, y0, x1, y1 } = baseRect;
-    const width = Math.max(preservedRect ? 16 : 135, (x1 - x0) * scale);
-    const height = Math.max(preservedRect ? 12 : 73, (y1 - y0) * scale);
-    const region = this._collectSpansInBox(pageIndex, baseRect);
-    this._regionSelection = region;
-    if (!preservedRect && region.lines.length > 1 && region.combinedText) {
-      textToShow = region.combinedText;
-      region.spans.forEach(rs => {
-        if (rs._origHighlightEl) rs._origHighlightEl.style.visibility = "hidden";
-      });
-    }
+    const width = Math.max(18, (x1 - x0) * scale);
+    const height = Math.max(14, (y1 - y0) * scale);
+    this._regionSelection = null;
     const blockType = (!preservedRect && span._groupSelectionType)
       ? span._groupSelectionType
       : this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
-    const isVerticalRect = blockType === "vertical-rect" || region.lines.length > 1;
+    const isVerticalRect = blockType === "vertical-rect";
 
     this.customBoxRect = { ...baseRect };
     this._clearCommitError();
@@ -1935,6 +1922,7 @@ export class InlineTextEditor {
     const editableDiv = this.activeBoxEl.querySelector(".inplace-text-editable");
     if (!editableDiv) return;
     editableDiv.contentEditable = "true";
+    this._hasTypedInBox = true;
     editableDiv.style.color = this.currentColorHex;
     if (this.activeBoxEl) {
       this.activeBoxEl.style.background = "rgba(255, 255, 255, 0.94)";
