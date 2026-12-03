@@ -1664,8 +1664,10 @@ export class InlineTextEditor {
       moved: false
     };
     const { x0, y0, x1, y1 } = baseRect;
-    const width = Math.max(18, (x1 - x0) * scale);
-    const height = Math.max(14, (y1 - y0) * scale);
+    const minW = (!preservedRect && this._isAndroidApp()) ? 70 : 18;
+    const minH = (!preservedRect && this._isAndroidApp()) ? 65 : 14;
+    const width = Math.max(minW, (x1 - x0) * scale);
+    const height = Math.max(minH, (y1 - y0) * scale);
     this._regionSelection = null;
     const blockType = (!preservedRect && span._groupSelectionType)
       ? span._groupSelectionType
@@ -1688,12 +1690,12 @@ export class InlineTextEditor {
     box.style.minHeight = `${height}px`;
     const isTouch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     box.style.boxSizing = "border-box";
-    box.style.background = isTouch ? "transparent" : "rgba(255, 255, 255, 0.94)";
+    box.style.background = "transparent";
     box.style.overflow = "hidden";
     box.style.border = "1.5px solid #2563eb";
     box.style.borderRadius = "0";
     box.style.boxShadow = "none";
-    box.style.padding = isVerticalRect ? "3px 5px" : "1px 2px";
+    box.style.padding = "0";
     box.style.display = "inline-flex";
     box.style.alignItems = "flex-start";
     box.style.zIndex = "80";
@@ -1705,12 +1707,14 @@ export class InlineTextEditor {
     editableDiv.innerText = textToShow;
     editableDiv.style.whiteSpace = (baseRect.hasCustomWidth || isVerticalRect) ? "pre-wrap" : "pre";
     editableDiv.style.wordBreak = (baseRect.hasCustomWidth || isVerticalRect) ? "break-word" : "normal";
-    editableDiv.style.minWidth = `${width}px`;
-    editableDiv.style.width = "100%";
+    editableDiv.style.minWidth = `${Math.max(18, (x1 - x0) * scale)}px`;
+    editableDiv.style.width = (baseRect.hasCustomWidth || isVerticalRect) ? "100%" : "auto";
+    editableDiv.style.padding = "0";
+    editableDiv.style.margin = "0";
     editableDiv.style.outline = "none";
     editableDiv.style.border = "none";
-    editableDiv.style.background = "transparent";
-    editableDiv.style.lineHeight = "1.12";
+    editableDiv.style.background = isTouch ? "transparent" : "rgba(255, 255, 255, 0.94)";
+    editableDiv.style.lineHeight = "1";
     editableDiv.style.webkitFontSmoothing = "antialiased";
     editableDiv.style.textRendering = "optimizeLegibility";
     editableDiv.style.cursor = isTouch ? "move" : "text";
@@ -1924,8 +1928,9 @@ export class InlineTextEditor {
     editableDiv.contentEditable = "true";
     this._hasTypedInBox = true;
     editableDiv.style.color = this.currentColorHex;
+    editableDiv.style.background = "rgba(255, 255, 255, 0.94)";
     if (this.activeBoxEl) {
-      this.activeBoxEl.style.background = "rgba(255, 255, 255, 0.94)";
+      this.activeBoxEl.style.background = "transparent";
     }
     editableDiv.style.cursor = "text";
     editableDiv.style.userSelect = "text";

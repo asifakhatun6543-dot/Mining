@@ -25,7 +25,7 @@
 .inplace-text-box.word-style-editor .inplace-text-editable {
   outline: none !important;
   border: none !important;
-  background: transparent !important;
+  background: transparent;
   line-height: 1 !important;
   font-smoothing: antialiased !important;
   -webkit-font-smoothing: antialiased !important;
