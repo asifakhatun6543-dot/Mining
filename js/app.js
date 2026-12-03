@@ -897,6 +897,23 @@ class OpenPDFStudioApp {
       });
     }
 
+    let hasDigitalSignature = false;
+    try {
+      const scanLen = Math.min(safeBytes.byteLength, 2 * 1024 * 1024);
+      const latin = new TextDecoder("latin1").decode(new Uint8Array(safeBytes, 0, scanLen));
+      hasDigitalSignature = /\/(?:Type\s*\/Sig|FT\s*\/Sig)\b/.test(latin);
+    } catch (_) {}
+
+    let isRestricted = false;
+    try {
+      if (typeof pdfJsDoc.getPermissions === "function") {
+        const perms = await pdfJsDoc.getPermissions();
+        if (Array.isArray(perms) && !perms.includes(8) && !perms.includes(32)) {
+          isRestricted = true;
+        }
+      }
+    } catch (_) {}
+
     const docInfo = {
       document_id: `doc_${Date.now()}`,
       filename: filename || "document.pdf",
@@ -904,10 +921,12 @@ class OpenPDFStudioApp {
       page_dimensions: pageDimensions,
       is_scanned: pages.every(p => p.blocks.length === 0),
       is_mixed: false,
-      is_encrypted: false,
+      is_encrypted: isRestricted,
+      has_digital_signature: hasDigitalSignature,
+      is_read_only: hasDigitalSignature || isRestricted,
       detected_fonts: Array.from(detectedFonts),
       has_insufficient_text: pages.every(p => p.blocks.length === 0),
-      unsupportedFeatures: []
+      unsupportedFeatures: hasDigitalSignature ? ["Digitally signed PDF (read-only)"] : []
     };
 
     return { docInfo, pages };

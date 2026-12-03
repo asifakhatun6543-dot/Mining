@@ -11,6 +11,8 @@ export const State = {
   isScanned: false,
   isMixed: false,
   isEncrypted: false,
+  hasDigitalSignature: false,
+  isReadOnlyDocument: false,
   detectedFonts: [],
   hasInsufficientText: false,
   unsupportedFeatures: [],
@@ -69,6 +71,8 @@ export const State = {
     this.isScanned = false;
     this.isMixed = false;
     this.isEncrypted = false;
+    this.hasDigitalSignature = false;
+    this.isReadOnlyDocument = false;
     this.detectedFonts = [];
     this.hasInsufficientText = false;
     this.unsupportedFeatures = [];
@@ -94,6 +98,8 @@ export const State = {
     this.isScanned = docInfo.is_scanned || false;
     this.isMixed = docInfo.is_mixed || false;
     this.isEncrypted = docInfo.is_encrypted || false;
+    this.hasDigitalSignature = docInfo.has_digital_signature || false;
+    this.isReadOnlyDocument = !!(docInfo.is_read_only || docInfo.has_digital_signature);
     this.detectedFonts = docInfo.detected_fonts || [];
     this.hasInsufficientText = docInfo.has_insufficient_text || false;
     this.unsupportedFeatures = docInfo.unsupported_features || [];

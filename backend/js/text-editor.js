@@ -362,101 +362,33 @@ export class InlineTextEditor {
     this.miniToolbarEl.style.boxSizing = "border-box";
     this.miniToolbarEl.style.flexWrap = "wrap";
 
-    if (this._isAndroidApp()) {
-      this.miniToolbarEl.innerHTML = `
-        <!-- Commit / Edit Mode Button (Edit text -> Done) -->
-        <button type="button" class="mini-btn ok-btn" id="mt-ok-btn" title="Edit or confirm text (Enter)">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-          <span id="mt-ok-label">Done</span>
-        </button>
+    this.miniToolbarEl.innerHTML = `
+      <!-- Commit / Edit Mode Button (Edit text -> Done) -->
+      <button type="button" class="mini-btn ok-btn" id="mt-ok-btn" title="Edit or confirm text (Enter)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="mt-ok-label">Done</span>
+      </button>
 
-        <!-- Quick Font Size + / - (T↑ / T↓) -->
-        <button type="button" class="mini-btn" id="mt-size-up" title="Increase Font Size" style="padding: 0 7px; height: 30px; font-weight: 700; font-size: 12px;">T&uarr;</button>
-        <button type="button" class="mini-btn" id="mt-size-down" title="Decrease Font Size" style="padding: 0 7px; height: 30px; font-weight: 700; font-size: 12px;">T&darr;</button>
+      <!-- Quick Font Size + / - (T↑ / T↓) -->
+      <button type="button" class="mini-btn" id="mt-size-up" title="Increase Font Size" style="padding: 0 7px; height: 30px; font-weight: 700; font-size: 12px;">T&uarr;</button>
+      <button type="button" class="mini-btn" id="mt-size-down" title="Decrease Font Size" style="padding: 0 7px; height: 30px; font-weight: 700; font-size: 12px;">T&darr;</button>
 
-        <!-- Settings Gear Button (Opens Integrated Bottom Settings Panel) -->
-        <button type="button" class="mini-btn" id="mt-more-btn" title="Text Settings" style="height: 30px; padding: 0 7px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
+      <!-- Settings Gear Button (Opens Integrated Bottom Settings Panel) -->
+      <button type="button" class="mini-btn" id="mt-more-btn" title="Text Settings" style="height: 30px; padding: 0 7px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
 
-        <!-- Delete Button -->
-        <button type="button" class="mini-btn delete-btn" id="mt-delete-btn" title="Delete text" style="height: 30px; padding: 0 7px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        </button>
-        <span id="mt-overflow-pill" style="display: none; font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 4px; padding: 1px 5px; cursor: pointer;" title="Replacement text exceeds available width. Click to scale down.">⚠ Fit</span>
-        <div id="mt-error-banner" style="display: none; width: 100%; max-width: 100%; box-sizing: border-box; flex-basis: 100%; flex-wrap: wrap; margin-top: 4px; padding: 5px 8px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; color: #b91c1c; font-size: 11px; align-items: center; justify-content: space-between; gap: 6px;">
-          <span id="mt-error-text" style="flex: 1 1 180px; min-width: 0; word-break: break-word; line-height: 1.3;"></span>
-          <button type="button" id="mt-error-retry" style="background: #dc2626; color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Retry</button>
-          <button type="button" id="mt-error-cancel" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Cancel</button>
-        </div>
-      `;
-    } else {
-      this.miniToolbarEl.innerHTML = `
-        <!-- Drag Handle -->
-        <div class="mini-btn drag-handle" id="mt-drag-btn" title="Drag toolbar / text box" style="cursor: move; padding: 0 4px; height: 26px; display: flex; align-items: center; justify-content: center; color: #64748b;">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>
-        </div>
-
-        <!-- Commit / Edit Mode Button (Edit text -> Done) -->
-        <button type="button" class="mini-btn ok-btn" id="mt-ok-btn" title="Edit or confirm text (Enter)">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-          <span id="mt-ok-label">Done</span>
-        </button>
-
-        <!-- Quick Font Size - / + (T↓ / T↑) -->
-        <button type="button" class="mini-btn" id="mt-size-down" title="Decrease Font Size" style="padding: 0 5px; height: 26px; font-weight: 700; font-size: 11px;">T&darr;</button>
-        <button type="button" class="mini-btn" id="mt-size-up" title="Increase Font Size" style="padding: 0 5px; height: 26px; font-weight: 700; font-size: 11px;">T&uarr;</button>
-
-        <div class="mini-separator"></div>
-
-        <!-- Unified A-Z Searchable Font Trigger (No Categories) -->
-        <button type="button" class="mini-select" id="mt-font-trigger" title="Select Font Family" style="max-width: 118px; height: 26px; font-size: 11.5px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: space-between; gap: 4px; cursor: pointer;">
-          <span id="mt-font-trigger-label" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Times New Roman</span>
-          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-
-        <!-- Font Size Input -->
-        <input type="number" class="mini-size-input" id="mt-font-size" value="12" min="4" max="144" step="0.5" title="Font Size (pt)" style="width: 38px; height: 26px; font-size: 11.5px; text-align: center; padding: 0 2px;">
-
-        <!-- Style Dropdown (B with dropdown arrow, opens B / I / U popover) -->
-        <div style="position: relative;" id="mt-style-dropdown-wrap">
-          <button type="button" class="mini-btn" id="mt-style-btn" title="Style (B / I / U)" style="padding: 0 6px; height: 26px; font-weight: 700; font-size: 11px; display: flex; align-items: center; gap: 3px;">
-            <span>B</span>
-            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-
-          <!-- Style Popover Dropdown -->
-          <div id="mt-style-popover" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.18); padding: 4px; gap: 4px; z-index: 1200; flex-direction: row; align-items: center;">
-            <button type="button" class="mini-btn" id="mt-bold-btn" title="Bold" style="font-weight: 800; font-family: serif; width: 28px; height: 28px; border-radius: 4px;">B</button>
-            <button type="button" class="mini-btn" id="mt-italic-btn" title="Italic" style="font-style: italic; font-family: serif; width: 28px; height: 28px; border-radius: 4px;">I</button>
-            <button type="button" class="mini-btn" id="mt-underline-btn" title="Underline" style="text-decoration: underline; width: 28px; height: 28px; border-radius: 4px;">U</button>
-          </div>
-        </div>
-
-        <div class="mini-separator"></div>
-
-        <!-- Text Color Picker -->
-        <div style="display: flex; align-items: center; position: relative;">
-          <input type="color" id="mt-color-picker" class="mini-color-picker" value="#000000" title="Text Color" style="width: 22px; height: 22px; border-radius: 50%; border: 1px solid #cbd5e1; cursor: pointer;">
-        </div>
-
-        <!-- Delete Button -->
-        <button type="button" class="mini-btn delete-btn" id="mt-delete-btn" title="Delete text" style="height: 26px; padding: 0 6px;">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        </button>
-
-        <!-- Settings Gear Button (Opens Integrated Bottom Settings Panel) -->
-        <button type="button" class="mini-btn" id="mt-more-btn" title="Text Settings" style="height: 26px; padding: 0 6px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-        <span id="mt-overflow-pill" style="display: none; font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 4px; padding: 1px 5px; cursor: pointer;" title="Replacement text exceeds available width. Click to scale down.">⚠ Fit</span>
-        <div id="mt-error-banner" style="display: none; width: 100%; max-width: 100%; box-sizing: border-box; flex-basis: 100%; flex-wrap: wrap; margin-top: 4px; padding: 5px 8px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; color: #b91c1c; font-size: 11px; align-items: center; justify-content: space-between; gap: 6px;">
-          <span id="mt-error-text" style="flex: 1 1 180px; min-width: 0; word-break: break-word; line-height: 1.3;"></span>
-          <button type="button" id="mt-error-retry" style="background: #dc2626; color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Retry</button>
-          <button type="button" id="mt-error-cancel" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Cancel</button>
-        </div>
-      `;
-    }
+      <!-- Delete Button -->
+      <button type="button" class="mini-btn delete-btn" id="mt-delete-btn" title="Delete text" style="height: 30px; padding: 0 7px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+      <span id="mt-overflow-pill" style="display: none; font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 4px; padding: 1px 5px; cursor: pointer;" title="Replacement text exceeds available width. Click to scale down.">⚠ Fit</span>
+      <div id="mt-error-banner" style="display: none; width: 100%; max-width: 100%; box-sizing: border-box; flex-basis: 100%; flex-wrap: wrap; margin-top: 4px; padding: 5px 8px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; color: #b91c1c; font-size: 11px; align-items: center; justify-content: space-between; gap: 6px;">
+        <span id="mt-error-text" style="flex: 1 1 180px; min-width: 0; word-break: break-word; line-height: 1.3;"></span>
+        <button type="button" id="mt-error-retry" style="background: #dc2626; color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Retry</button>
+        <button type="button" id="mt-error-cancel" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;">Cancel</button>
+      </div>
+    `;
 
     // 2. Integrated Bottom Settings Panel (Non-dimming, scrollable, with Font sub-view)
     this.moreMenuEl = document.createElement("div");
@@ -497,11 +429,35 @@ export class InlineTextEditor {
             <input type="color" id="bs-color-picker" value="#000000" class="bs-color-input" />
           </div>
           <div class="bs-row">
+            <span class="bs-label">Border color</span>
+            <input type="color" id="bs-border-color" value="#2563eb" class="bs-color-input" />
+          </div>
+          <div class="bs-row">
+            <span class="bs-label">Background color</span>
+            <input type="color" id="bs-bg-color" value="#ffffff" class="bs-color-input" />
+          </div>
+          <div class="bs-row">
             <span class="bs-label">Horizontal align</span>
             <div class="bs-btn-group">
               <button type="button" id="mt-align-left" class="bs-toggle-btn" title="Left">L</button>
               <button type="button" id="mt-align-center" class="bs-toggle-btn" title="Center">C</button>
               <button type="button" id="mt-align-right" class="bs-toggle-btn" title="Right">R</button>
+            </div>
+          </div>
+          <div class="bs-row">
+            <span class="bs-label">Vertical align</span>
+            <div class="bs-btn-group">
+              <button type="button" id="bs-valign-top" class="bs-toggle-btn" title="Top">Top</button>
+              <button type="button" id="bs-valign-middle" class="bs-toggle-btn" title="Middle">Mid</button>
+              <button type="button" id="bs-valign-bottom" class="bs-toggle-btn" title="Bottom">Bot</button>
+            </div>
+          </div>
+          <div class="bs-row">
+            <span class="bs-label">Indentation</span>
+            <div class="bs-stepper">
+              <button type="button" id="bs-indent-minus" class="bs-step-btn">&minus;</button>
+              <span id="bs-indent-value" class="bs-step-val">0</span>
+              <button type="button" id="bs-indent-plus" class="bs-step-btn">+</button>
             </div>
           </div>
           <div class="bs-row">
@@ -769,13 +725,22 @@ export class InlineTextEditor {
       this.moreMenuEl.querySelector("#bs-underline-btn")?.classList.toggle("active", !!p.isUnderline);
       const cp = this.moreMenuEl.querySelector("#bs-color-picker");
       if (cp) cp.value = p.colorHex || "#000000";
+      const bcp = this.moreMenuEl.querySelector("#bs-border-color");
+      if (bcp) bcp.value = p.borderColor || "#2563eb";
+      const bgcp = this.moreMenuEl.querySelector("#bs-bg-color");
+      if (bgcp) bgcp.value = p.bgColor || "#ffffff";
       const csv = this.moreMenuEl.querySelector("#bs-cspace-value");
       if (csv) csv.textContent = String(p.letterSpacing ?? 0);
       const lsv = this.moreMenuEl.querySelector("#bs-lspace-value");
       if (lsv) lsv.textContent = String(p.lineHeight ?? 1.15);
+      const indv = this.moreMenuEl.querySelector("#bs-indent-value");
+      if (indv) indv.textContent = String(p.indentation ?? 0);
       this.moreMenuEl.querySelector("#mt-align-left")?.classList.toggle("active", (p.alignment || "left") === "left");
       this.moreMenuEl.querySelector("#mt-align-center")?.classList.toggle("active", p.alignment === "center");
       this.moreMenuEl.querySelector("#mt-align-right")?.classList.toggle("active", p.alignment === "right");
+      this.moreMenuEl.querySelector("#bs-valign-top")?.classList.toggle("active", (p.verticalAlign || "top") === "top");
+      this.moreMenuEl.querySelector("#bs-valign-middle")?.classList.toggle("active", p.verticalAlign === "middle");
+      this.moreMenuEl.querySelector("#bs-valign-bottom")?.classList.toggle("active", p.verticalAlign === "bottom");
       const fs = this.moreMenuEl.querySelector("#mt-fit-select");
       if (fs) fs.value = p.fitMode || "expand";
     };
@@ -835,9 +800,13 @@ export class InlineTextEditor {
         isItalic: this.isItalic,
         isUnderline: this.isUnderline,
         colorHex: this.currentColorHex,
+        borderColor: this.currentBorderColor || "#2563eb",
+        bgColor: this.currentBgColor || "transparent",
         letterSpacing: this.currentLetterSpacing || 0,
         lineHeight: this.currentLineHeight || 1.15,
+        indentation: this.currentIndentation || 0,
         alignment: this.currentAlignment || "left",
+        verticalAlign: this.currentVerticalAlign || "top",
         fitMode: this.currentFitMode || "expand"
       };
       syncPanelControls();
@@ -869,9 +838,13 @@ export class InlineTextEditor {
         this.isUnderline = p.isUnderline;
         this.currentColorHex = p.colorHex;
         this.currentColorRgb = this._hexToRgbArray(p.colorHex);
+        this.currentBorderColor = p.borderColor;
+        this.currentBgColor = p.bgColor;
         this.currentLetterSpacing = p.letterSpacing;
         this.currentLineHeight = p.lineHeight;
+        this.currentIndentation = p.indentation;
         this.currentAlignment = p.alignment;
+        this.currentVerticalAlign = p.verticalAlign;
         this.currentFitMode = p.fitMode;
 
         const sizeInput = this.miniToolbarEl.querySelector("#mt-font-size");
@@ -932,6 +905,33 @@ export class InlineTextEditor {
     this.moreMenuEl.querySelector("#bs-color-picker")?.addEventListener("input", (e) => {
       if (!this._pendingSettings) return;
       this._pendingSettings.colorHex = e.target.value;
+    });
+    this.moreMenuEl.querySelector("#bs-border-color")?.addEventListener("input", (e) => {
+      if (!this._pendingSettings) return;
+      this._pendingSettings.borderColor = e.target.value;
+    });
+    this.moreMenuEl.querySelector("#bs-bg-color")?.addEventListener("input", (e) => {
+      if (!this._pendingSettings) return;
+      this._pendingSettings.bgColor = e.target.value;
+    });
+    this.moreMenuEl.querySelector("#bs-indent-minus")?.addEventListener("click", () => {
+      if (!this._pendingSettings) return;
+      this._pendingSettings.indentation = Math.max(0, (this._pendingSettings.indentation || 0) - 4);
+      syncPanelControls();
+    });
+    this.moreMenuEl.querySelector("#bs-indent-plus")?.addEventListener("click", () => {
+      if (!this._pendingSettings) return;
+      this._pendingSettings.indentation = Math.min(64, (this._pendingSettings.indentation || 0) + 4);
+      syncPanelControls();
+    });
+    this.moreMenuEl.querySelector("#bs-valign-top")?.addEventListener("click", () => {
+      if (this._pendingSettings) { this._pendingSettings.verticalAlign = "top"; syncPanelControls(); }
+    });
+    this.moreMenuEl.querySelector("#bs-valign-middle")?.addEventListener("click", () => {
+      if (this._pendingSettings) { this._pendingSettings.verticalAlign = "middle"; syncPanelControls(); }
+    });
+    this.moreMenuEl.querySelector("#bs-valign-bottom")?.addEventListener("click", () => {
+      if (this._pendingSettings) { this._pendingSettings.verticalAlign = "bottom"; syncPanelControls(); }
     });
     this.moreMenuEl.querySelector("#bs-cspace-minus")?.addEventListener("click", () => {
       if (!this._pendingSettings) return;
@@ -1315,6 +1315,21 @@ export class InlineTextEditor {
     editableDiv.style.color = isSelectPreview ? "transparent" : this.currentColorHex;
     editableDiv.style.textAlign = this.currentAlignment;
     editableDiv.style.letterSpacing = this.currentLetterSpacing ? `${this.currentLetterSpacing * scale}px` : "normal";
+    editableDiv.style.lineHeight = this.currentLineHeight ? String(this.currentLineHeight) : "1";
+    editableDiv.style.textIndent = this.currentIndentation ? `${this.currentIndentation * scale}px` : "0px";
+    if (this.currentBorderColor) {
+      this.activeBoxEl.style.borderColor = this.currentBorderColor;
+    }
+    if (this.currentBgColor && this.currentBgColor !== "transparent") {
+      this.activeBoxEl.style.backgroundColor = this.currentBgColor;
+    }
+    if (this.currentVerticalAlign === "middle") {
+      this.activeBoxEl.style.alignItems = "center";
+    } else if (this.currentVerticalAlign === "bottom") {
+      this.activeBoxEl.style.alignItems = "flex-end";
+    } else {
+      this.activeBoxEl.style.alignItems = "flex-start";
+    }
   }
 
   _initEvents() {
@@ -1380,6 +1395,13 @@ export class InlineTextEditor {
   }
 
   openForSpan(selectedData) {
+    if (State.isReadOnlyDocument) {
+      State.emit("toast", {
+        type: "warning",
+        message: "Read-only document: digitally signed or permission-protected PDFs cannot be modified."
+      });
+      return;
+    }
     if (this.currentSpanData && this.activeBoxEl) {
       this.applyEdit();
     }
@@ -1673,14 +1695,15 @@ export class InlineTextEditor {
       moved: false
     };
     const { x0, y0, x1, y1 } = baseRect;
-    const minW = (!preservedRect && this._isAndroidApp()) ? 70 : 18;
-    const minH = (!preservedRect && this._isAndroidApp()) ? 65 : 14;
+    const preType = (!preservedRect && span._groupSelectionType)
+      ? span._groupSelectionType
+      : this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
+    const minW = preType === "vertical-rect" ? 28 : 24;
+    const minH = preType === "vertical-rect" ? 28 : 16;
     const width = Math.max(minW, (x1 - x0) * scale);
     const height = Math.max(minH, (y1 - y0) * scale);
     this._regionSelection = null;
-    const blockType = (!preservedRect && span._groupSelectionType)
-      ? span._groupSelectionType
-      : this._classifySelectionBlock(baseRect, textToShow, this.currentFontSize);
+    const blockType = preType;
     const isVerticalRect = blockType === "vertical-rect";
 
     this.customBoxRect = { ...baseRect };
@@ -1698,6 +1721,8 @@ export class InlineTextEditor {
     box.style.height = `${height}px`;
     box.style.minHeight = `${height}px`;
     const isTouch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const directInline = State.activeTool === "edit-text";
+    const startEditable = !isTouch || directInline;
     box.style.boxSizing = "border-box";
     box.style.background = "transparent";
     box.style.overflow = "hidden";
@@ -1711,7 +1736,7 @@ export class InlineTextEditor {
 
     const editableDiv = document.createElement("div");
     editableDiv.className = "inplace-text-editable";
-    editableDiv.contentEditable = isTouch ? "false" : "true";
+    editableDiv.contentEditable = startEditable ? "true" : "false";
     editableDiv.spellcheck = false;
     editableDiv.innerText = textToShow;
     editableDiv.style.whiteSpace = (baseRect.hasCustomWidth || isVerticalRect) ? "pre-wrap" : "pre";
@@ -1726,13 +1751,19 @@ export class InlineTextEditor {
     editableDiv.style.lineHeight = "1";
     editableDiv.style.webkitFontSmoothing = "antialiased";
     editableDiv.style.textRendering = "optimizeLegibility";
-    editableDiv.style.cursor = isTouch ? "move" : "text";
-    editableDiv.style.userSelect = isTouch ? "none" : "text";
+    editableDiv.style.cursor = startEditable ? "text" : "move";
+    editableDiv.style.userSelect = startEditable ? "text" : "none";
 
     const okLabel = this.miniToolbarEl?.querySelector("#mt-ok-label");
-    if (okLabel) okLabel.textContent = isTouch ? "Edit text" : "Done";
+    if (okLabel) okLabel.textContent = startEditable ? "Done" : "Edit text";
 
     box.appendChild(editableDiv);
+    if (directInline) {
+      setTimeout(() => {
+        this._suppressActiveSpanOnCanvas();
+        editableDiv.focus();
+      }, 20);
+    }
 
     // 4 White Circular Corner Handles (NW, NE, SW, SE) with mouse + touch support
     const handleDirs = ["nw", "ne", "sw", "se"];
