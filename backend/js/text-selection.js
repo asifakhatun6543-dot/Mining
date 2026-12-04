@@ -109,11 +109,9 @@ export class TextSelectionManager {
             if (now - lastTrigger < 250) return;
             lastTrigger = now;
             e.stopPropagation();
-            e.preventDefault();
             this.handleSpanClick(pageIndex, span, boxEl, e);
           };
 
-          boxEl.addEventListener("pointerup", triggerSelect);
           boxEl.addEventListener("click", triggerSelect);
 
           overlayLayer.appendChild(boxEl);

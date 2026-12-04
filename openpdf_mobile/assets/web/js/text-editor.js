@@ -1726,7 +1726,7 @@ export class InlineTextEditor {
     const startEditable = !isTouch || directInline;
     box.style.boxSizing = "border-box";
     box.style.background = "transparent";
-    box.style.overflow = "hidden";
+    box.style.overflow = "visible";
     box.style.border = "1.5px solid #2563eb";
     box.style.borderRadius = "0";
     box.style.boxShadow = "none";
@@ -1759,12 +1759,6 @@ export class InlineTextEditor {
     if (okLabel) okLabel.textContent = startEditable ? "Done" : "Edit text";
 
     box.appendChild(editableDiv);
-    if (directInline) {
-      setTimeout(() => {
-        this._suppressActiveSpanOnCanvas();
-        editableDiv.focus();
-      }, 20);
-    }
 
     // 4 White Circular Corner Handles (NW, NE, SW, SE) with mouse + touch support
     const handleDirs = ["nw", "ne", "sw", "se"];
@@ -1931,16 +1925,28 @@ export class InlineTextEditor {
       this._checkTextOverflow();
     });
 
-    if (!isTouch) {
-      setTimeout(() => {
-        editableDiv.focus();
-        const range = document.createRange();
-        range.selectNodeContents(editableDiv);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }, 50);
+    if (startEditable) {
+      editableDiv.focus();
+      if (directInline) {
+        this._suppressActiveSpanOnCanvas();
+      }
+      if (!isTouch) {
+        setTimeout(() => {
+          const range = document.createRange();
+          range.selectNodeContents(editableDiv);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }, 30);
+      }
     }
+
+    editableDiv.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (editableDiv.contentEditable !== "true") {
+        this._enterInlineTypingMode();
+      }
+    });
 
     box.addEventListener("click", (e) => e.stopPropagation());
     box.addEventListener("mousedown", (e) => e.stopPropagation());
@@ -2024,13 +2030,15 @@ export class InlineTextEditor {
     editableDiv.style.userSelect = "text";
     const okLabel = this.miniToolbarEl?.querySelector("#mt-ok-label");
     if (okLabel) okLabel.textContent = "Done";
+    editableDiv.focus();
     setTimeout(() => {
-      editableDiv.focus();
-      const range = document.createRange();
-      range.selectNodeContents(editableDiv);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(editableDiv);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (_) {}
     }, 30);
   }
 
