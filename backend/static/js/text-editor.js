@@ -1311,7 +1311,7 @@ export class InlineTextEditor {
     editableDiv.style.fontWeight = this.isBold ? "bold" : "normal";
     editableDiv.style.fontStyle = this.isItalic ? "italic" : "normal";
     editableDiv.style.textDecoration = this.isUnderline ? "underline" : "none";
-    const isSelectPreview = editableDiv.contentEditable !== "true" && !this.userChangedStyle && !this._hasTypedInBox;
+    const isSelectPreview = (editableDiv.contentEditable !== "true" || !this._suppressReady) && !this.userChangedStyle && !this._hasTypedInBox;
     editableDiv.style.color = isSelectPreview ? "transparent" : this.currentColorHex;
     editableDiv.style.textAlign = this.currentAlignment;
     editableDiv.style.letterSpacing = this.currentLetterSpacing ? `${this.currentLetterSpacing * scale}px` : "normal";
@@ -1680,9 +1680,10 @@ export class InlineTextEditor {
     }
 
     this._hasTypedInBox = false;
+    this._suppressReady = false;
     const scale = State.zoomScale;
     const pageDim = State.pageDimensions[pageIndex] || { width: 612, height: 792 };
-    const initBbox = (!preservedRect && Array.isArray(span._groupBbox) && span._groupBbox.length >= 4)
+    const initBbox = (!preservedRect && State.activeTool !== "edit-text" && Array.isArray(span._groupBbox) && span._groupBbox.length >= 4)
       ? span._groupBbox
       : span.bbox;
     const baseRect = preservedRect || {
@@ -1991,11 +1992,17 @@ export class InlineTextEditor {
       };
       await renderer.renderPageWithSuppressedEdits(pageIndex);
       const suppressed = renderer.isSpanSuppressedOnCanvas(pageIndex, span.bbox);
+      this._suppressReady = true;
       if (editableDiv) {
-        editableDiv.style.background = suppressed ? "transparent" : "rgba(255, 255, 255, 0.94)";
+        editableDiv.style.color = this.currentColorHex;
+        editableDiv.style.background = suppressed ? "transparent" : "rgba(255, 255, 255, 0.96)";
       }
     } catch (_) {
-      if (editableDiv) editableDiv.style.background = "rgba(255, 255, 255, 0.94)";
+      this._suppressReady = true;
+      if (editableDiv) {
+        editableDiv.style.color = this.currentColorHex;
+        editableDiv.style.background = "rgba(255, 255, 255, 0.96)";
+      }
     } finally {
       this._isSuppressingCanvas = false;
     }
